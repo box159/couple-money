@@ -1,0 +1,2091 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="兩人帳本">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F3F5F4">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>兩人帳本</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one narrow column like a pocket ledger; month bar on top, day-grouped entries, add sheet slides up from the bottom. */
+:root {
+  --bg: #F3F5F4;
+  --paper: #FFFFFF;
+  --ink: #1C2B2A;
+  --muted: #64746F;
+  --line: #DCE3E0;
+  --accent: #1F6F63;
+  --accent-ink: #FFFFFF;
+  --p1: #2C64C9;
+  --p2: #C9661A;
+  --danger: #B3261E;
+  --inc: #1E7B45;
+  --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; --c4: #eda100; --c5: #e87ba4; --c6: #008300; --c7: #6250d6; --c8: #e34948; --c9: #8d6236;
+  --c10: #138f8f; --c11: #a64fb0; --c12: #6f7d1c; --c13: #55708c; --c14: #a8552b;
+  --shadow: 0 10px 30px rgba(28, 43, 42, .14);
+  --f-display: "LXGW WenKai TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --f-num: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121918; --paper: #1A2322; --ink: #E4ECE9; --muted: #93A39E; --line: #2B3836;
+    --accent: #5CC2AE; --accent-ink: #0D1A18; --p1: #5B8FE0; --p2: #C9762C; --danger: #F2827A; --inc: #63C98B; --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500; --c5: #d55181; --c6: #008300; --c7: #9085e9; --c8: #e66767; --c9: #b58450; --c10: #2bb0b0; --c11: #c77ad0; --c12: #95a537; --c13: #7f9ab5; --c14: #cf7a4b;
+    --shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121918; --paper: #1A2322; --ink: #E4ECE9; --muted: #93A39E; --line: #2B3836;
+  --accent: #5CC2AE; --accent-ink: #0D1A18; --p1: #5B8FE0; --p2: #C9762C; --danger: #F2827A; --inc: #63C98B; --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500; --c5: #d55181; --c6: #008300; --c7: #9085e9; --c8: #e66767; --c9: #b58450; --c10: #2bb0b0; --c11: #c77ad0; --c12: #95a537; --c13: #7f9ab5; --c14: #cf7a4b;
+  --shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 120px;
+}
+.wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+button, input, select { font: inherit; color: inherit; }
+/* iPhone zooms in on any field under 16px when it gets focus; keep fields at 16px and turn off double-tap zoom. */
+input, select, textarea { font-size: 16px; }
+html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font-family: var(--f-display); font-size: 26px; font-weight: 700; margin: 0; letter-spacing: .02em; }
+.who { display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.nick-in { border: 1px solid var(--accent); border-radius: 999px; padding: 4px 12px; background: var(--paper); width: 12em; max-width: 100%; }
+button.chip-person { font-size: inherit; cursor: pointer; }
+.chip-person { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+
+.month { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 10px 8px; }
+.month[hidden] { display: none; }
+.month button { border: 0; background: transparent; width: 40px; height: 40px; border-radius: 10px; font-size: 20px; color: var(--muted); }
+.month button:hover { background: var(--bg); }
+.month .mid { text-align: center; }
+.month .label { font-family: var(--f-display); font-size: 18px; }
+.month .total { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 500; }
+.month .sub { font-size: 12px; color: var(--muted); }
+
+.notice { font-size: 13px; color: var(--muted); background: var(--paper); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; }
+.notice strong { color: var(--ink); }
+
+.day { display: flex; flex-direction: column; gap: 6px; }
+.day h2 { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); display: flex; justify-content: space-between; padding: 0 4px; }
+.day h2 span:last-child { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.day h3.grp { margin: 6px 4px 0; font-size: 12px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.day h3.grp > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+.day h3.grp > span:last-child { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-weight: 500; }
+.rows { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.row { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px; border: 0; background: transparent; text-align: left; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.row:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.cat { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-family: var(--f-display); font-size: 17px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+.row .main { min-width: 0; }
+.row .title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .meta { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tag { border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; font-size: 11px; }
+.tag.dup { border-color: currentColor; color: var(--danger); }
+.cardlist { display: flex; flex-direction: column; gap: 8px; }
+.cardrow { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cardrow .nm { font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.cardrow .sub { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.owner-h { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.rulebox { display: flex; flex-direction: column; gap: 10px; background: var(--bg); border-radius: 12px; padding: 10px; }
+.rule { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+.rule:last-of-type { border-bottom: 0; padding-bottom: 0; }
+.rulerow { display: grid; grid-template-columns: minmax(0, 1fr) 6.5em 36px; gap: 8px; align-items: center; }
+.pct { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--paper); border-radius: 10px; padding: 0 10px; }
+.pct input { border: 0; background: transparent; width: 100%; min-width: 0; outline: none; padding: 10px 0; font-family: var(--f-num); text-align: right; }
+.pct span { color: var(--muted); font-size: 13px; }
+.rule .txt, .rulebox .txt { background: var(--paper); }
+.cash { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 14px; align-items: center; font-size: 14px; }
+.cash .h { font-size: 12px; color: var(--muted); text-align: right; }
+.cash .n { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cash .v { font-family: var(--f-num); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.cash .tot { font-weight: 700; }
+.advice { display: flex; flex-direction: column; gap: 8px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 12px; padding: 12px; }
+.advice h4 { margin: 0; font-size: 14px; }
+.advice ol { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.advice li span { color: var(--muted); font-size: 12px; margin-left: 6px; font-family: var(--f-num); }
+.advice .src { font-size: 11px; color: var(--muted); margin: 0; }
+.cash .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); }
+#ruleChips label { font-size: 13px; padding: 4px 10px; }
+.tag.auto { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+.amt { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 500; white-space: nowrap; }
+
+.empty { text-align: center; padding: 36px 20px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.empty .big { font-family: var(--f-display); font-size: 20px; }
+.empty p { margin: 0; color: var(--muted); max-width: 32ch; }
+.empty.small { padding: 18px 16px; }
+#list { display: flex; flex-direction: column; gap: 16px; }
+#list[hidden] { display: none; }
+.calbox { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 10px 8px; touch-action: pan-y; overflow: hidden; }
+/* 月曆標題：月份和本月總額，左右滑或按箭頭換月份 */
+.calhead { display: grid; grid-template-columns: 36px 1fr 36px; align-items: center; gap: 4px; padding: 0 0 8px; }
+.calhead .arr { border: 0; background: transparent; width: 36px; height: 36px; border-radius: 10px; font-size: 20px; color: var(--muted); }
+.calhead .mid { border: 0; background: transparent; text-align: center; padding: 0; display: flex; flex-direction: column; align-items: center; }
+.calhead .label { font-family: var(--f-display); font-size: 17px; }
+.calhead .total { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 500; line-height: 1.2; }
+.calhead .sub { font-size: 12px; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .calbox.from-r .cal, .calbox.from-r .calhead .mid { animation: calr .22s ease-out; }
+  .calbox.from-l .cal, .calbox.from-l .calhead .mid { animation: call .22s ease-out; }
+  @keyframes calr { from { transform: translateX(28px); opacity: .3; } }
+  @keyframes call { from { transform: translateX(-28px); opacity: .3; } }
+}
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.cal .wd { text-align: center; font-size: 12px; color: var(--muted); padding: 2px 0 6px; }
+.cal .cell { position: relative; border: 0; background: transparent; border-radius: 10px; padding: 6px 0 5px; min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.cal .cell:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.cal .dnum { font-size: 15px; width: 26px; height: 26px; line-height: 26px; text-align: center; border-radius: 50%; font-variant-numeric: tabular-nums; }
+.cal .today .dnum { color: var(--accent); font-weight: 700; }
+.cal .sel { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.cal .sel .dnum { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.cal .dsum { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; max-width: 100%; letter-spacing: -.02em; min-height: 1.2em; }
+.cal .has .dsum { color: var(--ink); }
+.smark { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); display: inline-grid; place-items: center; flex: none; }
+.smark svg { width: 10px; height: 10px; fill: none; stroke: var(--accent-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cal .cell .smark { position: absolute; top: 3px; right: 3px; }
+.inbox { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.inbox .ihead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inbox h2 { margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.inbox .count { font-family: var(--f-num); font-size: 12px; background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 8px; }
+.inbox .muted { font-size: 13px; color: var(--muted); margin: 0; }
+.linkbtn { border: 0; background: transparent; color: var(--accent); font-size: 13px; padding: 4px 2px; text-decoration: underline; text-underline-offset: 3px; }
+.ghost { border: 1px solid var(--line); background: transparent; border-radius: 10px; padding: 7px 12px; font-size: 13px; }
+.pend { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.pend .cat { width: 36px; height: 36px; }
+.pend .main { min-width: 0; }
+.pend .title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opt { color: var(--muted); font-weight: 400; }
+.placein { display: flex; gap: 8px; }
+.placein .ghost { flex: none; white-space: nowrap; }
+.place { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.place svg { width: 12px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bar.pl { grid-template-columns: minmax(0, 8em) minmax(0, 1fr) auto; }
+.bar.pl .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pend .meta { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pend .acts { grid-column: 2 / 4; display: flex; gap: 8px; justify-content: flex-end; }
+.pend .acts .go { border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 10px; padding: 7px 14px; font-size: 13px; font-weight: 500; }
+.guide { display: flex; flex-direction: column; gap: 10px; font-size: 13px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.guide ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+.guide .code { font-family: var(--f-num); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; word-break: break-all; user-select: all; }
+.guide .kv { display: flex; flex-direction: column; gap: 4px; }
+.guide .kv b { font-weight: 500; }
+.guide .row2 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.callegend { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); padding: 8px 6px 2px; }
+
+.fab { position: fixed; z-index: 5; right: calc(max(16px, env(safe-area-inset-right, 0px)) + 4px); bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  border: 0; border-radius: 999px; padding: 14px 22px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 16px; box-shadow: var(--shadow); }
+.fab:disabled { opacity: .45; cursor: not-allowed; }
+
+.scrim { position: fixed; inset: 0; z-index: 20; background: rgba(10, 20, 18, .45); }
+.sheet { position: fixed; z-index: 21; left: 0; right: 0; bottom: 0; max-height: 92%; overflow-y: auto; background: var(--paper); border-radius: 20px 20px 0 0; box-shadow: var(--shadow);
+  padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 18px) max(16px, env(safe-area-inset-left, 0px)); }
+.sheet form { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; }
+.sheet-head h3 { margin: 0; font-family: var(--f-display); font-size: 20px; }
+.x { border: 0; background: transparent; font-size: 22px; color: var(--muted); width: 40px; height: 40px; border-radius: 10px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > label, .field > .lbl { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+.amount-in { display: flex; align-items: baseline; gap: 8px; border-bottom: 2px solid var(--accent); padding-bottom: 4px; }
+.amount-in span { font-family: var(--f-num); color: var(--muted); }
+.amount-in input { border: 0; background: transparent; font-family: var(--f-num); font-size: 34px; width: 100%; min-width: 0; outline: none; font-variant-numeric: tabular-nums; }
+.keypad { position: fixed; z-index: 24; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); box-shadow: var(--shadow);
+  padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 8px) max(10px, env(safe-area-inset-left, 0px)); }
+.keypad .kp-in { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+.kp-top { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.kp-top output { flex: 1; min-width: 0; font-family: var(--f-num); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kp-top output.bad { color: var(--danger); }
+.kp-done { border: 0; background: transparent; color: var(--accent); font-weight: 700; font-size: 16px; padding: 6px 4px 6px 12px; }
+.kp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.kp-grid button { height: 50px; border: 0; border-radius: 10px; background: var(--paper); color: var(--ink); font-family: var(--f-num); font-size: 22px; touch-action: manipulation; box-shadow: 0 1px 0 var(--line); }
+.kp-grid button.op { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent); }
+.kp-grid button.eq { grid-column: span 4; background: var(--accent); color: var(--accent-ink); }
+.kp-grid button:active { filter: brightness(.92); }
+/* Keypad overlays the sheet; extra bottom padding lets the sheet scroll past it. The sheet itself never moves, so taps don't land on shifted controls. */
+body.kp-open .sheet { padding-bottom: calc(var(--kp-h, 0px) + 18px); }
+.txt { border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 10px 12px; width: 100%; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips input { position: absolute; opacity: 0; pointer-events: none; }
+.chips label { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chips input:checked + label { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); font-weight: 500; }
+.chips input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 380px) { .two { grid-template-columns: 1fr; } }
+.two > * { min-width: 0; }
+/* iOS Safari gives date inputs an intrinsic min width that overflows the grid column. */
+input[type="date"].txt { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; height: 44px; text-align: left; }
+input[type="date"].txt::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.hint { font-size: 12px; color: var(--muted); margin: 0; }
+.actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.primary { flex: 1; border: 0; border-radius: 12px; padding: 13px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 16px; }
+.primary:disabled { opacity: .5; }
+.ghost-danger { border: 1px solid var(--line); background: transparent; color: var(--danger); border-radius: 12px; padding: 12px 14px; }
+.ghost-danger.armed { background: var(--danger); color: var(--paper); border-color: var(--danger); }
+.custom { display: flex; flex-direction: column; gap: 8px; background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+.custom .crow { display: grid; grid-template-columns: minmax(0, 1fr) 8.5em; gap: 10px; align-items: center; }
+.custom .who { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.custom .money-in { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--paper); border-radius: 10px; padding: 6px 10px; }
+.custom .money-in span { font-family: var(--f-num); font-size: 12px; color: var(--muted); }
+.custom .money-in input { border: 0; background: transparent; width: 100%; min-width: 0; outline: none; font-family: var(--f-num); font-variant-numeric: tabular-nums; text-align: right; }
+.ico { width: 20px; height: 20px; display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.chips label .ico { width: 16px; height: 16px; }
+.chip-add { border: 1px dashed var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 14px; }
+.chip-add[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.catadd { display: flex; flex-direction: column; gap: 10px; background: var(--bg); border-radius: 12px; padding: 12px; margin-top: 8px; }
+.catadd .row2 { display: flex; gap: 8px; align-items: center; }
+.catadd .row2 .txt { flex: 1; background: var(--paper); }
+.catadd .icons label { padding: 7px; }
+.catadd .icons label .ico { width: 20px; height: 20px; }
+.catadd .mine { display: flex; flex-wrap: wrap; gap: 6px; }
+.catadd .mine .settle { font-size: 13px; padding: 5px 10px; border: 1px solid var(--line); background: transparent; color: var(--danger); border-radius: 999px; }
+.catadd .mine .settle.armed { background: var(--danger); color: var(--paper); border-color: var(--danger); }
+.err { color: var(--danger); font-size: 13px; margin: 0; }
+.toast { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 999px; font-size: 14px; }
+.balance { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.balance .lbl { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+.balance .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.balance .who-owes { font-family: var(--f-display); font-size: 19px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.balance .big-amt { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 500; }
+.balance .settle { border: 1px solid var(--accent); color: var(--accent); background: transparent; border-radius: 10px; padding: 8px 14px; font-weight: 500; }
+.balance .settle.armed { background: var(--accent); color: var(--accent-ink); }
+.balance .settle:disabled { opacity: .45; cursor: not-allowed; }
+.balance .note { font-size: 12px; color: var(--muted); margin: 0; }
+.balance .months { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.balance .mrow { display: grid; grid-template-columns: 3.6em minmax(0, 1fr) auto auto; align-items: center; gap: 8px; font-size: 14px; }
+.balance .mrow .mk { font-weight: 500; }
+.balance .mrow .mw { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 13px; }
+.balance .mrow .ma { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.balance .mrow .settle { padding: 5px 10px; font-size: 13px; }
+
+.tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px; }
+.tabs button { border: 0; background: transparent; border-radius: 9px; padding: 8px; color: var(--muted); font-weight: 500; }
+.tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); }
+
+.row.settled { cursor: default; }
+.row.settled .cat { background: color-mix(in srgb, var(--muted) 14%, transparent); color: var(--muted); }
+.undo { border: 1px solid var(--line); background: transparent; border-radius: 8px; padding: 4px 10px; font-size: 12px; color: var(--muted); }
+.undo.armed { border-color: var(--danger); color: var(--danger); }
+
+.stats { display: flex; flex-direction: column; gap: 16px; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--bg); max-width: 100%; }
+.seg button { border: 0; background: transparent; color: var(--muted); border-radius: 999px; padding: 4px 12px; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.seg button[aria-pressed="true"] { background: var(--paper); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.seg .dot { width: 8px; height: 8px; }
+.pie svg { cursor: pointer; }
+.card .cap { font-size: 12px; color: var(--muted); margin: 0; }
+.people { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 16px; align-items: center; font-size: 14px; }
+.people .h { font-size: 12px; color: var(--muted); text-align: right; }
+.people .n { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people .v { font-family: var(--f-num); font-variant-numeric: tabular-nums; text-align: right; }
+.splitbar { display: flex; gap: 2px; height: 14px; }
+.splitbar span { border-radius: 4px; min-width: 4px; }
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; }
+.bar .track { height: 12px; }
+.bar .fill { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; min-width: 3px; }
+.bar .v { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
+.bar .v small { color: var(--muted); margin-left: 6px; }
+.cols { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; align-items: end; height: 150px; }
+.col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; min-width: 0; }
+.col .val { font-family: var(--f-num); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.col .stick { width: 70%; max-width: 36px; background: color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 4px 4px 0 0; min-height: 2px; }
+.col.cur .stick { background: var(--accent); }
+.col.cur .val { color: var(--ink); font-weight: 500; }
+.col .m { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); width: 100%; text-align: center; padding-top: 4px; }
+.delta { font-size: 13px; color: var(--muted); }
+.pie { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.pie > svg { width: 170px; height: 170px; display: block; flex: none; }
+.pie > svg path { stroke: var(--paper); stroke-width: 2; }
+.pie > svg text { fill: var(--ink); font-family: var(--f-num); }
+.pie > svg .cap { fill: var(--muted); font-family: var(--f-body); font-size: 11px; }
+.legend { display: flex; flex-direction: column; gap: 8px; min-width: 0; width: 100%; }
+.legend .li { display: grid; grid-template-columns: 10px 16px minmax(0, 1fr) auto; gap: 6px; align-items: center; font-size: 14px; }
+.legend .sw { width: 10px; height: 10px; border-radius: 3px; }
+.legend .li > .ico { width: 16px; height: 16px; color: var(--muted); }
+.legend .v { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
+.legend .v small { color: var(--muted); margin-left: 6px; }
+/* 收入：綠色，金額前加「+」；表單最上面切換支出／收入 */
+.field[hidden], .seg.kind[hidden] { display: none; }
+.seg.kind { display: grid; grid-template-columns: 1fr 1fr; width: 100%; border-radius: 12px; padding: 3px; }
+.seg.kind button { justify-content: center; max-width: none; border-radius: 9px; padding: 8px 12px; font-size: 15px; }
+.seg.kind button[data-kind="income"][aria-pressed="true"] { color: var(--inc); }
+.row.inc .cat { background: color-mix(in srgb, var(--inc) 14%, transparent); color: var(--inc); }
+.amt.inc, .inc-v { color: var(--inc); }
+.tag.inc { border-color: color-mix(in srgb, var(--inc) 45%, transparent); color: var(--inc); }
+.cal .dinc { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-size: 10.5px; line-height: 1.1; color: var(--inc); white-space: nowrap; overflow: hidden; max-width: 100%; letter-spacing: -.02em; }
+.flow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 0; align-items: baseline; font-size: 15px; }
+.flow .v { font-family: var(--f-num); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.flow .bal { border-top: 1px solid var(--line); padding-top: 8px; font-weight: 700; }
+.flow .v.bal { font-size: 20px; font-weight: 500; }
+.neg { color: var(--danger); }
+.people.p4 { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px 12px; font-size: 13px; }
+.bar .fill.inc { background: var(--inc); }
+@media (prefers-reduced-motion: no-preference) { .sheet:not([hidden]) { animation: up .22s ease-out; } @keyframes up { from { transform: translateY(24px); opacity: .6; } } }
+/* 自架版：登入／匯入畫面、附近店家清單、登出列。 */
+.host-gate { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: grid; place-items: center; padding: 24px; }
+.host-gate[hidden] { display: none; }
+.host-card { max-width: 360px; width: 100%; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 24px; box-shadow: var(--shadow); font-family: var(--f-body); color: var(--ink); }
+.host-card h2 { font-family: var(--f-display); margin: 0 0 8px; font-size: 24px; }
+.host-card p { color: var(--muted); line-height: 1.6; margin: 8px 0; }
+.host-btn { width: 100%; margin-top: 12px; border: 0; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 700; background: var(--accent); color: var(--accent-ink); }
+.host-err { color: var(--danger) !important; }
+.near { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.near[hidden] { display: none; }
+.near-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.near-item { display: flex; width: 100%; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 15px; text-align: left; }
+.near-item:last-child { border-bottom: 0; }
+.near-d { color: var(--muted); font-family: var(--f-num); font-size: 13px; flex: none; }
+.near-msg { padding: 10px 12px; margin: 0; }
+.host-foot { text-align: center; padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 96px); color: var(--muted); font-size: 13px; }
+
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <h1>兩人帳本</h1>
+    <div class="who" id="who"></div>
+  </header>
+
+  <section class="balance" id="balance" aria-label="結算">
+    <div class="lbl">目前結算</div>
+    <div class="line"><div class="who-owes">載入中…</div></div>
+  </section>
+
+  <section class="inbox" id="inbox" aria-label="自動記帳" hidden></section>
+
+  <section class="month" id="monthBar" aria-label="月份">
+    <button type="button" id="prev" aria-label="上個月">‹</button>
+    <div class="mid">
+      <div class="label" id="monthLabel">本月</div>
+      <div class="total" id="monthTotal">NT$ 0</div>
+      <div class="sub" id="monthSub">尚無紀錄</div>
+    </div>
+    <button type="button" id="next" aria-label="下個月">›</button>
+  </section>
+
+  <div class="tabs" role="tablist" aria-label="檢視">
+    <button type="button" role="tab" id="tabList" aria-selected="true">明細</button>
+    <button type="button" role="tab" id="tabStats" aria-selected="false">統計</button>
+  </div>
+
+  <div class="notice" id="notice" hidden></div>
+  <div class="stats" id="stats" hidden></div>
+  <div id="list">
+    <div class="empty">
+      <div class="big">正在打開帳本…</div>
+      <p>載入完成後，這裡會依日期列出你們兩人記下的每一筆支出。</p>
+    </div>
+  </div>
+</div>
+
+<button type="button" class="fab" id="fab" disabled>＋ 記一筆</button>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <form id="form" novalidate>
+    <div class="sheet-head">
+      <h3 id="sheetTitle">記一筆</h3>
+      <button type="button" class="x" id="close" aria-label="關閉">×</button>
+    </div>
+    <div class="seg kind" id="kind" role="group" aria-label="支出或收入">
+      <button type="button" data-kind="expense" aria-pressed="true">支出</button>
+      <button type="button" data-kind="income" aria-pressed="false">收入</button>
+    </div>
+    <div class="field">
+      <label for="amount">金額</label>
+      <div class="amount-in"><span>NT$</span><input id="amount" class="calcin" inputmode="none" autocomplete="off" placeholder="0"></div>
+    </div>
+    <div class="field">
+      <label for="note" id="noteLbl">品項</label>
+      <input class="txt" id="note" maxlength="60" placeholder="例如：全聯、晚餐火鍋、捷運">
+    </div>
+    <div class="field" id="placeField">
+      <label for="place">地點 <span class="opt">（選填）</span></label>
+      <div class="placein">
+        <input class="txt" id="place" maxlength="40" list="placeList" autocomplete="off" placeholder="例如：台北車站、公司附近、東京">
+        <button type="button" class="ghost" id="nearBtn">附近店家</button>
+      </div>
+      <datalist id="placeList"></datalist>
+      <div class="near" id="nearList" hidden></div>
+    </div>
+    <div class="field">
+      <span class="lbl">類別</span>
+      <div class="chips" id="cats"></div>
+      <div class="catadd" id="catAdd" hidden></div>
+    </div>
+    <div class="two">
+      <div class="field">
+        <label for="date">日期</label>
+        <input class="txt" type="date" id="date">
+      </div>
+      <div class="field">
+        <span class="lbl" id="payerLbl">誰付的</span>
+        <div class="chips" id="payers"></div>
+      </div>
+    </div>
+    <div class="field" id="cardField" hidden>
+      <span class="lbl">刷哪張卡</span>
+      <div class="chips" id="cardChips"></div>
+      <div class="chips" id="ruleChips" hidden></div>
+      <p class="hint" id="cardHint"></p>
+    </div>
+    <div class="field" id="splitField">
+      <span class="lbl">怎麼分</span>
+      <div class="chips" id="splits"></div>
+      <div class="custom" id="customBox" hidden></div>
+      <p class="hint" id="splitHint"></p>
+    </div>
+    <p class="err" id="err" hidden></p>
+    <div class="actions">
+      <button type="button" class="ghost-danger" id="del" hidden>刪除</button>
+      <button type="submit" class="primary" id="save">儲存</button>
+    </div>
+  </form>
+</div>
+<div class="keypad" id="keypad" hidden role="group" aria-label="計算機鍵盤">
+  <div class="kp-in">
+    <div class="kp-top"><output id="kpOut"></output><button type="button" class="kp-done" data-k="done">完成</button></div>
+    <div class="kp-grid">
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="back" aria-label="刪除一格">⌫</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" class="op" data-k="÷" aria-label="除">÷</button>
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" class="op" data-k="×" aria-label="乘">×</button>
+      <button type="button" data-k="0">0</button><button type="button" data-k=".">.</button><button type="button" class="op" data-k="-" aria-label="減">−</button><button type="button" class="op" data-k="+" aria-label="加">+</button>
+      <button type="button" class="eq" data-k="=" aria-label="算出結果">=</button>
+    </div>
+  </div>
+</div>
+<div class="sheet" id="cardSheet" hidden role="dialog" aria-modal="true" aria-labelledby="cardTitle">
+  <form id="cardForm" novalidate></form>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script src="vendor/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+// 讓原本寫給 claude.ai 的帳本程式在自己的網址上跑：
+// window.claude.use("db") 改成 Firebase Firestore（API 幾乎一樣），use("user") 改成 Google 登入。
+// 帳本裡的人用舊的成員代號（搬家前的 id），config/members 文件記「Gmail → 成員代號」。
+(function () {
+  const cfg = window.FIREBASE_CONFIG;
+  let ready = null;
+
+  function overlay(html) {
+    let o = document.getElementById("hostGate");
+    if (!o) {
+      o = document.createElement("div"); o.id = "hostGate"; o.className = "host-gate";
+      document.body.append(o);
+    }
+    o.innerHTML = '<div class="host-card">' + html + "</div>";
+    o.hidden = false;
+    return o;
+  }
+  function closeOverlay() { const o = document.getElementById("hostGate"); if (o) o.hidden = true; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+
+  async function signIn(auth) {
+    const p = new firebase.auth.GoogleAuthProvider();
+    p.setCustomParameters({ prompt: "select_account" });
+    try { await auth.signInWithPopup(p); }
+    catch (e) {
+      if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) await auth.signInWithRedirect(p);
+      else throw e;
+    }
+  }
+
+  function waitForUser(auth) {
+    return new Promise((resolve) => {
+      auth.onAuthStateChanged((u) => {
+        if (u) { closeOverlay(); resolve(u); return; }
+        const o = overlay('<h2>兩人帳本</h2><p>用 Google 帳號登入，兩人的紀錄會存在同一本帳本裡。</p><button type="button" class="host-btn" id="hostLogin">用 Google 登入</button><p class="host-err" id="hostErr" hidden></p>');
+        o.querySelector("#hostLogin").onclick = async () => {
+          const err = o.querySelector("#hostErr"); err.hidden = true;
+          try { await signIn(auth); }
+          catch (e) { err.textContent = "沒有登入成功（" + (e && e.code || "未知錯誤") + "），請再試一次。"; err.hidden = false; }
+        };
+      });
+    });
+  }
+
+  function denied(auth, u) {
+    const o = overlay("<h2>這個帳號不能使用帳本</h2><p>" + esc(u.email || "") + " 不在帳本的成員名單裡。請換另一個 Google 帳號登入。</p><button type=\"button\" class=\"host-btn\" id=\"hostOut\">換帳號</button>");
+    o.querySelector("#hostOut").onclick = () => auth.signOut().then(() => location.reload());
+    return new Promise(() => {});
+  }
+
+  // 一次性的搬家匯入：網址加 #import，選擇從 claude.ai 匯出的 JSON 檔。
+  function importScreen(db) {
+    return new Promise(() => {
+      const o = overlay('<h2>匯入舊帳本</h2><p>選擇搬家用的 JSON 檔（從專案檔案下載的 ledger-export.json）。同一份檔案匯入兩次不會重複。</p><input type="file" id="hostFile" accept=".json,application/json"><p class="host-err" id="hostErr" hidden></p><p id="hostProg"></p>');
+      o.querySelector("#hostFile").onchange = async (ev) => {
+        const f = ev.target.files[0]; if (!f) return;
+        const prog = o.querySelector("#hostProg"), err = o.querySelector("#hostErr");
+        try {
+          const data = JSON.parse(await f.text());
+          if (!data.collections || !data.emailMap) throw new Error("檔案格式不對");
+          await db.doc("config/members").set({ emailMap: data.emailMap }, { merge: true });
+          const writes = [];
+          for (const [col, docs] of Object.entries(data.collections)) for (const [id, body] of Object.entries(docs)) writes.push([col + "/" + id, body]);
+          let done = 0;
+          for (let i = 0; i < writes.length; i += 400) {
+            const b = db.batch();
+            for (const [path, body] of writes.slice(i, i + 400)) b.set(db.doc(path), body);
+            await b.commit(); done += Math.min(400, writes.length - i);
+            prog.textContent = "已匯入 " + done + " / " + writes.length + " 筆";
+          }
+          prog.textContent = "完成，共 " + writes.length + " 筆。3 秒後打開帳本。";
+          setTimeout(() => { location.hash = ""; location.reload(); }, 3000);
+        } catch (e) { err.textContent = "匯入失敗：" + (e && (e.message || e.code)); err.hidden = false; }
+      };
+    });
+  }
+
+  async function init() {
+    firebase.initializeApp(cfg);
+    const auth = firebase.auth();
+    try { await auth.getRedirectResult(); } catch (e) {}
+    const u = await waitForUser(auth);
+    const db = firebase.firestore();
+    let map = {};
+    try { const s = await db.doc("config/members").get(); map = (s.exists && s.data().emailMap) || {}; }
+    catch (e) { if (e && e.code === "permission-denied") return denied(auth, u); }
+    // 還沒搬過資料（沒有成員對照表）就先匯入，避免登入時被當成新成員。
+    if (location.hash === "#import" || !Object.keys(map).length) return importScreen(db);
+    const me = map[String(u.email || "").toLowerCase()] || u.uid;
+    db.doc("profiles/" + me).set({ name: u.displayName || "", email: u.email || "", at: Date.now() }, { merge: true }).catch(() => {});
+    window.hostSignOut = () => auth.signOut().then(() => location.reload());
+    window.hostEmail = u.email || "";
+    const user = {
+      id: async () => me,
+      can: async () => true,
+      profiles: async (ids) => {
+        const out = {};
+        await Promise.all(ids.map(async (id) => { try { const s = await db.doc("profiles/" + id).get(); if (s.exists) out[id] = { name: s.data().name || "" }; } catch (e) {} }));
+        return out;
+      },
+    };
+    return { db, user };
+  }
+
+  window.claude = {
+    use(name) {
+      if (name !== "db" && name !== "user") return Promise.resolve(null);
+      if (!cfg || !cfg.apiKey) {
+        overlay("<h2>還沒設定 Firebase</h2><p>firebase-config.js 裡還沒有填入 Firebase 專案設定。</p>");
+        return Promise.resolve(null);
+      }
+      if (!ready) ready = init();
+      return ready.then((r) => r ? r[name] : null);
+    },
+  };
+})();
+
+</script>
+<script>
+// Minimal 24px line icons, one per category; stroke follows the text color.
+const ICONS = {
+  drink: '<path d="M6 8h12l-1.4 12.1a1 1 0 0 1-1 .9H8.4a1 1 0 0 1-1-.9L6 8z"/><path d="M5 8h14"/><path d="M13 8l2-5h3"/><path d="M6.6 13h10.8"/>',
+  food: '<path d="M7 3v6a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V3"/><path d="M9 3v18"/><path d="M17 21V3c-2 1-3 3.5-3 7v3h3"/>',
+  grocery: '<path d="M3 10h18l-1.8 9.2a1 1 0 0 1-1 .8H5.8a1 1 0 0 1-1-.8L3 10z"/><path d="M8 10l3-6M16 10l-3-6"/><path d="M9.5 14v3M14.5 14v3"/>',
+  transport: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14"/><path d="M8.5 14h.01M15.5 14h.01"/><path d="M8 17v3M16 17v3"/>',
+  home: '<path d="M3 11l9-7 9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
+  fun: '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7z"/><path d="M14.5 7v2M14.5 11v2M14.5 15v2"/>',
+  travel: '<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4.5h6V7"/><path d="M9 11v5M15 11v5"/>',
+  shopping: '<path d="M5 8h14l-1 12.1a1 1 0 0 1-1 .9H7a1 1 0 0 1-1-.9L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+  other: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>',
+  salary: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 11h18"/><path d="M15.5 15.5h2"/><path d="M6 7l9-3 1.2 3"/>',
+  bonus: '<rect x="4.5" y="11" width="15" height="9" rx="1"/><path d="M3.5 8h17v3h-17z"/><path d="M12 8v12"/><path d="M12 8C10.5 4.8 7 4.5 7 6.6 7 8 9.5 8 12 8zM12 8c1.5-3.2 5-3.5 5-1.4C17 8 14.5 8 12 8z"/>',
+  invest: '<path d="M4 20h16"/><path d="M5 16l5-5 3 3 6-6"/><path d="M15 8h4v4"/>',
+  // 自訂分類可以選的圖示
+  tag: '<path d="M3 12V4h8l9 9-8 8-9-9z"/><path d="M7.5 7.5h.01" stroke-width="2.6"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  gift: '<rect x="4.5" y="11" width="15" height="9" rx="1"/><path d="M3.5 8h17v3h-17z"/><path d="M12 8v12"/><path d="M12 8C10.5 4.8 7 4.5 7 6.6 7 8 9.5 8 12 8zM12 8c1.5-3.2 5-3.5 5-1.4C17 8 14.5 8 12 8z"/>',
+  health: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>',
+  pet: '<circle cx="6" cy="10" r="1.8"/><circle cx="9.5" cy="6" r="1.8"/><circle cx="14.5" cy="6" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M12 11c-3 0-5.5 4-5.5 6.2 0 1.6 1.4 2.3 2.8 1.8 1-.4 1.8-.6 2.7-.6s1.7.2 2.7.6c1.4.5 2.8-.2 2.8-1.8C17.5 15 15 11 12 11z"/>',
+  book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/>',
+  gym: '<path d="M7 7v10M17 7v10M4 9.5v5M20 9.5v5M7 12h10"/>',
+  kid: '<circle cx="12" cy="9" r="5"/><path d="M12 14v2"/><path d="M12 16c0 2-2 2-2 4"/>',
+  beauty: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+  car: '<path d="M4 16v-4l2-5h12l2 5v4"/><path d="M4 12h16"/><rect x="3" y="16" width="18" height="3" rx="1"/><path d="M7 19v2M17 19v2"/>',
+  sub: '<path d="M20 12a8 8 0 0 1-14.3 4.9"/><path d="M4 12a8 8 0 0 1 14.3-4.9"/><path d="M18.5 3.5v3.8h-3.8"/><path d="M5.5 20.5v-3.8h3.8"/><path d="M10.5 9.5v5l4-2.5z"/>',
+  coin: '<circle cx="12" cy="12" r="8"/><path d="M14.5 9.2c-.6-.8-1.5-1.2-2.5-1.2-1.4 0-2.5.8-2.5 2s1.1 1.6 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-1.9-.4-2.5-1.2M12 6.5v1.5M12 16v1.5"/>',
+};
+const PICK_ICONS = ["sub", "tag", "heart", "gift", "health", "pet", "book", "phone", "gym", "kid", "beauty", "car", "coin"];
+const EXTRA_COLORS = ["var(--c10)", "var(--c11)", "var(--c12)", "var(--c13)", "var(--c14)"];
+const CAT_COLOR = { food: "var(--c1)", drink: "var(--c9)", grocery: "var(--c2)", transport: "var(--c3)", home: "var(--c4)", fun: "var(--c5)", travel: "var(--c6)", shopping: "var(--c7)", other: "var(--c8)", rest: "var(--muted)" };
+function icon(id) { const s = document.createElement("span"); s.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[id] || ICONS[(customCat(id) || {}).icon] || ICONS.other) + "</svg>"; return s.firstChild; }
+// 使用者自己新增的分類存在 categories/{c_xxx}（兩人共用）：{ name, kind: expense|income, icon, color 0-4, createdBy, createdAt }。
+function customCat(id) { return (state.customCats || []).find(c => c.id === id) || null; }
+function customOf(kind) { return (state.customCats || []).filter(c => (c.kind || "expense") === kind); }
+function catColor(id) { if (CAT_COLOR[id]) return CAT_COLOR[id]; const c = customCat(id); return c ? EXTRA_COLORS[(Number(c.color) || 0) % EXTRA_COLORS.length] : "var(--muted)"; }
+const CATS = [
+  { id: "food", name: "餐飲" },
+  { id: "drink", name: "飲料" },
+  { id: "grocery", name: "日用品" },
+  { id: "transport", name: "交通" },
+  { id: "home", name: "居家" },
+  { id: "fun", name: "娛樂" },
+  { id: "travel", name: "旅遊" },
+  { id: "shopping", name: "購物" },
+  { id: "other", name: "其他" },
+];
+// 收入類別；收入存在 incomes 集合（舊的 expenses 全部仍是支出，不用改資料）。
+const INCOME_CATS = [
+  { id: "salary", name: "薪水" },
+  { id: "bonus", name: "獎金" },
+  { id: "invest", name: "投資" },
+  { id: "iother", name: "其他" },
+];
+const SPLITS = [
+  { id: "equal", name: "平分", hint: "兩人各負擔一半。" },
+  { id: "payer", name: "付款人自己的", hint: "這筆只算付款人自己的花費，不用對方分攤。" },
+  { id: "other", name: "幫對方付", hint: "這筆全部算對方的，對方要還給付款人。" },
+  { id: "custom", name: "自訂金額", hint: "自己填兩人各負擔多少，填一邊，另一邊會自動算好。" },
+];
+const $ = (id) => document.getElementById(id);
+const state = { db: null, user: null, me: null, canWrite: true, members: [], profiles: {}, expenses: [], incomes: [], settlements: [], cards: [], customCats: [], month: monthKey(new Date()), editing: null, view: "list", day: null };
+try { if (localStorage.getItem("ledger.view") === "stats") state.view = "stats"; } catch (e) {}
+// 支出類別圓餅要看誰的："both" 是兩人合計，否則是某個成員的 id（算他實際負擔的部分）。
+state.catWho = "both";
+try { state.catWho = localStorage.getItem("ledger.catWho") || "both"; } catch (e) {}
+
+function pad(n) { return String(n).padStart(2, "0"); }
+function monthKey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
+function today() { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function money(n) { return "NT$ " + Math.round(n).toLocaleString("zh-TW"); }
+// 內建分類 + 自訂分類，「其他」永遠排最後。刪掉的自訂分類，舊紀錄會顯示成「其他」。
+function allCats() { return [...CATS.slice(0, -1), ...customOf("expense"), CATS[CATS.length - 1]]; }
+function allIncCats() { return [...INCOME_CATS.slice(0, -1), ...customOf("income"), INCOME_CATS[INCOME_CATS.length - 1]]; }
+function catOf(id) { return allCats().find(c => c.id === id) || CATS[CATS.length - 1]; }
+function incCatOf(id) { return allIncCats().find(c => c.id === id) || INCOME_CATS[INCOME_CATS.length - 1]; }
+function sumAmt(list) { return list.reduce((s, e) => s + (Number(e.amount) || 0), 0); }
+function incomesIn(k) { return state.incomes.filter(e => (e.date || "").startsWith(k)); }
+// 月份副標：支出筆數，有收入時接上收入金額。
+function monthSubText(items) {
+  const inc = sumAmt(incomesIn(state.month));
+  return (items.length ? "共 " + items.length + " 筆支出" : inc ? "這個月還沒有支出" : "這個月還沒有紀錄") + (inc ? "・收入 " + money(inc) : "");
+}
+function signed(n) { n = Math.round(n); return (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("zh-TW"); }
+function splitOf(id) { return SPLITS.find(s => s.id === id) || SPLITS[0]; }
+function memberIndex(id) { const i = state.members.indexOf(id); return i < 0 ? 1 : i; }
+function colorOf(id) { return memberIndex(id) === 0 ? "var(--p1)" : "var(--p2)"; }
+function nameOf(id) {
+  if (!id) return "對方";
+  const p = state.profiles[id];
+  const nick = state.nicks && state.nicks[id];
+  const base = nick || (p && p.name) || (memberIndex(id) === 0 ? "成員一" : "成員二");
+  return id === state.me ? base + "（我）" : base;
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 1800); }
+function notice(html) { const n = $("notice"); if (!html) { n.hidden = true; return; } n.innerHTML = html; n.hidden = false; }
+
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props || {}) { if (k === "class") e.className = props[k]; else if (k === "style") e.style.cssText = props[k]; else if (k.startsWith("on")) e.addEventListener(k.slice(2), props[k]); else e.setAttribute(k, props[k]); }
+  for (const kid of kids) if (kid != null) e.append(kid);
+  return e;
+}
+
+function renderWho() {
+  const who = $("who"); who.replaceChildren();
+  for (const id of state.members) {
+    const dot = el("span", { class: "dot", style: "background:" + colorOf(id) });
+    // 點自己的名字可以改暱稱（存在 members/{自己}.nickname，兩人都看得到）。
+    if (id === state.me && state.canWrite) who.append(el("button", { type: "button", class: "chip-person", title: "點一下改名字", onclick: editNick }, dot, nameOf(id)));
+    else who.append(el("span", { class: "chip-person" }, dot, nameOf(id)));
+  }
+}
+
+function editNick() {
+  const who = $("who"), cur = (state.nicks && state.nicks[state.me]) || "";
+  const input = el("input", { class: "nick-in", maxlength: "20", placeholder: "你的名字", "aria-label": "你的名字" });
+  input.value = cur || nameOf(state.me).replace(/（我）$/, "");
+  let done = false;
+  const finish = async (saveIt) => {
+    if (done) return; done = true;
+    const v = input.value.trim();
+    if (saveIt && v !== cur) {
+      try { await state.db.doc("members/" + state.me).update({ nickname: v }); state.nicks = { ...state.nicks, [state.me]: v }; }
+      catch (e) { toast("名字沒有存成功，請再試一次"); }
+    }
+    renderWho(); render();
+  };
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); finish(true); } else if (e.key === "Escape") finish(false); });
+  input.addEventListener("blur", () => finish(true));
+  who.replaceChildren(input); input.focus(); input.select();
+}
+function renderMonth() {
+  const [y, m] = state.month.split("-").map(Number);
+  $("monthLabel").textContent = y + " 年 " + m + " 月";
+  const items = state.expenses.filter(e => (e.date || "").startsWith(state.month));
+  const total = items.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  $("monthTotal").textContent = money(total);
+  $("monthSub").textContent = monthSubText(items);
+  return items;
+}
+
+// How much the non-payer owes the payer for one expense.
+function owedOf(e) {
+  const a = Number(e.amount) || 0;
+  if (e.split === "custom") return Math.max(0, a - (Number(e.payerShare) || 0));
+  return e.split === "payer" ? 0 : e.split === "other" ? a : a / 2;
+}
+// Each person's own share of one expense.
+function shareOf(e, id) {
+  const a = Number(e.amount) || 0, paid = e.paidBy === id;
+  if (e.split === "payer") return paid ? a : 0;
+  if (e.split === "other") return paid ? 0 : a;
+  if (e.split === "custom") { const ps = Number(e.payerShare) || 0; return paid ? ps : a - ps; }
+  return a / 2;
+}
+function partnerOf(id) { return state.members.find(m => m !== id) || null; }
+// Positive: members[1] owes members[0]. Negative: the other way round.
+function balance() {
+  const a = state.members[0];
+  let d = 0;
+  for (const e of state.expenses) d += (e.paidBy === a ? 1 : -1) * owedOf(e);
+  for (const s of state.settlements) d += (s.from === a ? 1 : -1) * (Number(s.amount) || 0);
+  return Math.round(d * 100) / 100;
+}
+
+// Unsettled amount per month (signed like balance()). Settlements tagged with a month
+// count for that month; older untagged ones pay off the oldest months first.
+function monthDebts() {
+  const a = state.members[0], m = new Map(), add = (k, v) => m.set(k, (m.get(k) || 0) + v);
+  for (const e of state.expenses) add((e.date || today()).slice(0, 7), (e.paidBy === a ? 1 : -1) * owedOf(e));
+  const loose = [];
+  for (const s of state.settlements) {
+    const v = (s.from === a ? 1 : -1) * (Number(s.amount) || 0);
+    if (s.month) add(s.month, v); else loose.push({ v, t: s.createdAt || 0 });
+  }
+  loose.sort((x, y) => x.t - y.t);
+  for (const { v } of loose) {
+    let left = v;
+    for (const k of [...m.keys()].sort()) {
+      if (Math.abs(left) < 0.005) break;
+      const d = m.get(k);
+      if (Math.sign(d) !== -Math.sign(left)) continue;
+      const take = Math.min(Math.abs(d), Math.abs(left)) * Math.sign(left);
+      m.set(k, d + take); left -= take;
+    }
+    if (Math.abs(left) >= 0.005) add([...m.keys()].sort().pop() || monthKey(new Date()), left);
+  }
+  return [...m.entries()].map(([k, d]) => [k, Math.round(d * 100) / 100]).filter(([, d]) => Math.abs(d) >= 0.5).sort((x, y) => x[0] < y[0] ? -1 : 1);
+}
+function monthLabel(k) {
+  const [y, mo] = k.split("-").map(Number);
+  return (y === new Date().getFullYear() ? "" : y + " 年 ") + mo + " 月";
+}
+function settleDoc(k, d) {
+  const [a, b] = state.members;
+  return { amount: Math.abs(d), from: d > 0 ? b : a, to: d > 0 ? a : b, month: k, date: today(), createdBy: state.me, createdAt: Date.now() };
+}
+// Two-tap button: first tap arms it, second tap runs fn.
+function armBtn(label, armedLabel, fn) {
+  const btn = el("button", { type: "button", class: "settle" }, label);
+  btn.disabled = !state.canWrite;
+  btn.onclick = async () => {
+    if (!btn.classList.contains("armed")) { btn.classList.add("armed"); btn.textContent = armedLabel; setTimeout(() => { btn.classList.remove("armed"); btn.textContent = label; }, 5000); return; }
+    btn.disabled = true;
+    try { await fn(); } catch (e) { toast("沒有存成功，請再試一次"); btn.disabled = false; }
+  };
+  return btn;
+}
+
+function renderBalance() {
+  const box = $("balance"); const line = box.querySelector(".line"); line.replaceChildren();
+  box.querySelectorAll(".extra").forEach(n => n.remove());
+  const [a, b] = state.members;
+  const d = balance();
+  if (Math.abs(d) < 0.5) {
+    line.append(el("div", { class: "who-owes" }, "目前兩清，沒有人欠誰"));
+    return;
+  }
+  const debtor = d > 0 ? b : a, creditor = d > 0 ? a : b, amt = Math.abs(d);
+  const person = (id) => id
+    ? el("span", { style: "display:inline-flex;align-items:center;gap:6px" }, el("span", { class: "dot", style: "background:" + colorOf(id) }), nameOf(id))
+    : el("span", null, "另一半");
+  line.append(el("div", { class: "who-owes" }, person(debtor), " 要給 ", person(creditor)), el("div", { class: "big-amt" }, money(amt)));
+  const months = monthDebts(), multi = months.length > 1;
+  const label = multi ? "全部結清" : "已結清";
+  const btn = armBtn(label, "確認已付 " + money(amt), async () => {
+    await Promise.all(months.map(([k, d]) => state.db.collection("settlements").add(settleDoc(k, d))));
+    toast("已結清");
+  });
+  if (!debtor || !creditor) btn.disabled = true;
+  const row = el("div", { class: "line extra" }, el("p", { class: "note" }, !(debtor && creditor) ? "另一半第一次打開這個網頁後，就能按「已結清」。" : multi ? "可以一個月一個月結清，也可以一次全部結清。" : "實際付錢給對方後，按「已結清」歸零。"), btn);
+  box.append(row);
+  if (!multi || !debtor || !creditor) return;
+  const list = el("div", { class: "months extra", role: "list", "aria-label": "按月份結清" });
+  for (const [k, d] of months) {
+    const from = d > 0 ? b : a, to = d > 0 ? a : b;
+    list.append(el("div", { class: "mrow", role: "listitem" },
+      el("span", { class: "mk" }, monthLabel(k)),
+      el("span", { class: "mw" }, el("span", { class: "dot", style: "background:" + colorOf(from) }), nameOf(from).replace(/（我）$/, ""), " → ", nameOf(to).replace(/（我）$/, "")),
+      el("span", { class: "ma" }, money(Math.abs(d))),
+      armBtn("結清", "確認", async () => { await state.db.collection("settlements").add(settleDoc(k, d)); toast(monthLabel(k) + "已結清"); })));
+  }
+  box.append(list);
+}
+
+function render() {
+  renderBalance();
+  $("tabList").setAttribute("aria-selected", String(state.view === "list"));
+  $("tabStats").setAttribute("aria-selected", String(state.view === "stats"));
+  $("list").hidden = state.view !== "list";
+  $("stats").hidden = state.view !== "stats";
+  $("monthBar").hidden = state.view !== "stats";
+  if (state.view === "stats") { renderMonth(); renderStats(); } else renderList();
+}
+
+function renderStats() {
+  const box = $("stats"); box.replaceChildren();
+  const items = state.expenses.filter(e => (e.date || "").startsWith(state.month));
+  const total = items.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const [y, m] = state.month.split("-").map(Number);
+  box.append(flowCard(items));
+
+  // Last six months, ending at the selected month.
+  const months = [];
+  for (let i = 5; i >= 0; i--) { const k = monthKey(new Date(y, m - 1 - i, 1)); months.push({ k, total: state.expenses.filter(e => (e.date || "").startsWith(k)).reduce((s, e) => s + (Number(e.amount) || 0), 0) }); }
+  const prev = months[4].total;
+  const maxM = Math.max(1, ...months.map(x => x.total));
+  const delta = prev > 0 ? (total - prev) / prev : null;
+  const trend = el("div", { class: "cols", role: "img", "aria-label": "最近六個月支出" });
+  for (const x of months) {
+    const mm = Number(x.k.slice(5));
+    trend.append(el("div", { class: "col" + (x.k === state.month ? " cur" : ""), title: Number(x.k.slice(0, 4)) + " 年 " + mm + " 月：" + money(x.total) },
+      el("span", { class: "val" }, x.total ? Math.round(x.total).toLocaleString("zh-TW") : "0"),
+      el("span", { class: "stick", style: "height:" + (x.total / maxM * 100 * 0.78) + "%" }),
+      el("span", { class: "m" }, mm + " 月")));
+  }
+  box.append(el("section", { class: "card" },
+    el("h2", null, "最近六個月支出"),
+    el("div", { class: "delta" }, delta === null ? "上個月沒有紀錄，無法比較。" : "比上個月" + (delta >= 0 ? "多 " : "少 ") + money(Math.abs(total - prev)) + "（" + (delta >= 0 ? "+" : "−") + Math.round(Math.abs(delta) * 100) + "%）"),
+    trend));
+
+  if (!items.length) {
+    box.append(el("div", { class: "empty" }, el("div", { class: "big" }, "這個月還沒有支出"), el("p", null, "記下支出後，這裡會顯示兩人各花了多少、錢都花在哪些類別。")));
+    box.append(cashCard(items));
+    return;
+  }
+
+  // Who paid vs. whose spending it really was.
+  const ppl = state.members.length ? state.members : [state.me];
+  const rows = ppl.map(id => ({ id, paid: items.filter(e => e.paidBy === id).reduce((s, e) => s + (Number(e.amount) || 0), 0), share: items.reduce((s, e) => s + shareOf(e, id), 0) }));
+  const grid = el("div", { class: "people" }, el("span"), el("span", { class: "h" }, "付了"), el("span", { class: "h" }, "實際花費"));
+  for (const r of rows) grid.append(el("span", { class: "n" }, el("span", { class: "dot", style: "background:" + colorOf(r.id) }), nameOf(r.id)), el("span", { class: "v" }, money(r.paid)), el("span", { class: "v" }, money(r.share)));
+  const sumShare = rows.reduce((s, r) => s + r.share, 0) || 1;
+  const bar = el("div", { class: "splitbar", role: "img", "aria-label": rows.map(r => nameOf(r.id) + " " + Math.round(r.share / sumShare * 100) + "%").join("，") });
+  for (const r of rows) if (r.share > 0) bar.append(el("span", { title: nameOf(r.id) + "：" + money(r.share) + "（" + Math.round(r.share / sumShare * 100) + "%）", style: "flex:" + r.share + ";background:" + colorOf(r.id) }));
+  box.append(el("section", { class: "card" },
+    el("h2", null, "兩人花費"),
+    el("p", { class: "cap" }, "「實際花費」是照分帳方式算出每個人自己的部分，例如平分的晚餐各算一半。"),
+    grid, bar));
+
+  // Categories as a donut, largest first; past six slices the smallest fold into one 「其餘」 slice.
+  // A toggle (雙人／我／對方) switches between the couple's total and one person's own share.
+  const others = ppl.filter(id => id !== state.me);
+  const whoOpts = [{ id: "both", label: "雙人" }, { id: state.me, label: "我" }, ...others.map(id => ({ id, label: nameOf(id) }))];
+  if (!whoOpts.some(o => o.id === state.catWho)) state.catWho = "both";
+  const who = state.catWho;
+  const setWho = (id) => { state.catWho = id; try { localStorage.setItem("ledger.catWho", id); } catch (e) {} render(); };
+  const seg = el("div", { class: "seg", role: "group", "aria-label": "看誰的支出" });
+  for (const o of whoOpts) seg.append(el("button", { type: "button", "aria-pressed": String(o.id === who), onclick: () => setWho(o.id) },
+    o.id === "both" ? null : el("span", { class: "dot", style: "background:" + colorOf(o.id) }), o.label));
+  const catVal = (e) => who === "both" ? (Number(e.amount) || 0) : shareOf(e, who);
+  const catTotal = items.reduce((t, e) => t + catVal(e), 0);
+  const byCat = new Map();
+  for (const e of items) { const v = catVal(e); if (v > 0) byCat.set(e.category, (byCat.get(e.category) || 0) + v); }
+  let cats = [...byCat.entries()].sort((p, q) => q[1] - p[1]).map(([id, v]) => ({ id, name: catOf(id).name, v }));
+  if (cats.length > 6) { const rest = cats.slice(5); cats = cats.slice(0, 5); cats.push({ id: "rest", name: "其餘 " + rest.length + " 類", v: rest.reduce((t, c) => t + c.v, 0), parts: rest }); }
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 150 150"); svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "支出類別占比：" + cats.map(c => c.name + " " + Math.round(c.v / catTotal * 100) + "%").join("，"));
+  const R = 72, r = 46, cx = 75, cy = 75;
+  let a0 = -Math.PI / 2;
+  const pt = (rad, a) => (cx + rad * Math.cos(a)).toFixed(2) + " " + (cy + rad * Math.sin(a)).toFixed(2);
+  for (const c of cats) {
+    const frac = c.v / catTotal;
+    const path = document.createElementNS(NS, "path");
+    if (frac >= 0.9999) {
+      path.setAttribute("d", "M" + pt(R, -Math.PI / 2) + " A" + R + " " + R + " 0 1 1 " + pt(R, Math.PI * 1.5 - 0.0001) + " Z M" + pt(r, -Math.PI / 2) + " A" + r + " " + r + " 0 1 0 " + pt(r, Math.PI * 1.5 - 0.0001) + " Z");
+      path.setAttribute("fill-rule", "evenodd");
+    } else {
+      const a1 = a0 + frac * Math.PI * 2, big = frac > 0.5 ? 1 : 0;
+      path.setAttribute("d", "M" + pt(R, a0) + " A" + R + " " + R + " 0 " + big + " 1 " + pt(R, a1) + " L" + pt(r, a1) + " A" + r + " " + r + " 0 " + big + " 0 " + pt(r, a0) + " Z");
+      a0 = a1;
+    }
+    path.style.fill = catColor(c.id);
+    const t = document.createElementNS(NS, "title");
+    t.textContent = c.name + "：" + money(c.v) + "（" + Math.round(frac * 100) + "%）" + (c.parts ? "，含 " + c.parts.map(x => x.name).join("、") : "");
+    path.append(t); svg.append(path);
+  }
+  const mid = (y, txt, cls, size) => { const t = document.createElementNS(NS, "text"); t.setAttribute("x", "75"); t.setAttribute("y", y); t.setAttribute("text-anchor", "middle"); if (cls) t.setAttribute("class", cls); if (size) t.setAttribute("font-size", size); t.textContent = txt; svg.append(t); };
+  mid("70", who === "both" ? "兩人合計" : (who === state.me ? "我的花費" : nameOf(who) + " 的花費"), "cap");
+  mid("88", Math.round(catTotal).toLocaleString("zh-TW"), null, catTotal >= 100000 ? "13" : "16");
+  const legend = el("div", { class: "legend" });
+  for (const c of cats) {
+    legend.append(el("div", { class: "li", title: c.parts ? "含 " + c.parts.map(x => x.name).join("、") : "" },
+      el("span", { class: "sw", style: "background:" + catColor(c.id) }),
+      icon(c.id === "rest" ? "other" : c.id),
+      el("span", null, c.name),
+      el("span", { class: "v" }, money(c.v), el("small", null, Math.round(c.v / catTotal * 100) + "%"))));
+  }
+  // Tapping the donut cycles to the next person.
+  svg.addEventListener("click", () => { const i = whoOpts.findIndex(o => o.id === who); setWho(whoOpts[(i + 1) % whoOpts.length].id); });
+  const head = el("div", { class: "card-head" }, el("h2", null, "支出類別"), seg);
+  box.append(el("section", { class: "card" }, head, catTotal > 0 ? el("div", { class: "pie" }, svg, legend)
+    : el("p", { class: "cap" }, (who === state.me ? "我" : nameOf(who)) + "這個月還沒有要負擔的支出。")));
+
+  box.append(cashCard(items));
+
+  // Places: where the month's money went, for entries that have a place.
+  const byPlace = new Map();
+  for (const e of items) if (e.place) { const p = byPlace.get(e.place) || { v: 0, n: 0 }; p.v += Number(e.amount) || 0; p.n++; byPlace.set(e.place, p); }
+  if (byPlace.size) {
+    const places = [...byPlace.entries()].sort((p, q) => q[1].v - p[1].v);
+    const top = places.slice(0, 8), maxP = top[0][1].v || 1;
+    const placed = places.reduce((t, [, p]) => t + p.v, 0);
+    const bars = el("div", { class: "bars" });
+    for (const [name, p] of top) bars.append(el("div", { class: "bar pl", title: name + "：" + money(p.v) + "，" + p.n + " 筆" },
+      el("span", { class: "nm" }, name),
+      el("span", { class: "track" }, el("span", { class: "fill", style: "display:block;width:" + (p.v / maxP * 100) + "%" })),
+      el("span", { class: "v" }, money(p.v), el("small", null, p.n + " 筆"))));
+    box.append(el("section", { class: "card" }, el("h2", null, "地點"),
+      el("p", { class: "cap" }, "有填地點的支出共 " + money(placed) + (places.length > 8 ? "，只列花最多的 8 個地方" : "") + "。"), bars));
+  }
+}
+
+// 本月收支：收入、支出、結餘；有收入時再列每個人的收入、實際花費、結餘，以及收入類別。
+function flowCard(items) {
+  const incs = incomesIn(state.month), inc = sumAmt(incs), exp = sumAmt(items), bal = inc - exp;
+  const sec = el("section", { class: "card" }, el("h2", null, "本月收支"),
+    el("div", { class: "flow" },
+      el("span", null, "收入"), el("span", { class: "v inc-v" }, "+" + money(inc)),
+      el("span", null, "支出"), el("span", { class: "v" }, "−" + money(exp)),
+      el("span", { class: "bal" }, "結餘"), el("span", { class: "v bal" + (bal < 0 ? " neg" : "") }, (bal < 0 ? "−" : "") + money(Math.abs(bal)))));
+  if (!incs.length) { sec.append(el("p", { class: "cap" }, "這個月還沒有收入。按「＋ 記一筆」後切到「收入」，就能記薪水、獎金、投資收入。")); return sec; }
+  const ppl = state.members.length ? state.members : [state.me];
+  const grid = el("div", { class: "people p4" }, el("span"), el("span", { class: "h" }, "收入"), el("span", { class: "h" }, "花費"), el("span", { class: "h" }, "結餘"));
+  for (const id of ppl) {
+    const i = sumAmt(incs.filter(e => e.receivedBy === id)), sp = items.reduce((s, e) => s + shareOf(e, id), 0), b = i - sp;
+    grid.append(el("span", { class: "n" }, el("span", { class: "dot", style: "background:" + colorOf(id) }), nameOf(id)),
+      el("span", { class: "v inc-v" }, signed(i)), el("span", { class: "v" }, signed(sp)), el("span", { class: "v" + (b < 0 ? " neg" : "") }, signed(b)));
+  }
+  sec.append(el("p", { class: "cap" }, "每個人的「花費」是照分帳方式算出自己負擔的部分，例如平分的晚餐各算一半。"), grid);
+  const byCat = new Map();
+  for (const e of incs) { const c = incCatOf(e.category).id; byCat.set(c, (byCat.get(c) || 0) + (Number(e.amount) || 0)); }
+  const cats = [...byCat.entries()].sort((p, q) => q[1] - p[1]), maxC = cats[0][1] || 1;
+  const bars = el("div", { class: "bars" });
+  for (const [id, v] of cats) bars.append(el("div", { class: "bar", title: incCatOf(id).name + "：" + money(v) },
+    el("span", null, incCatOf(id).name),
+    el("span", { class: "track" }, el("span", { class: "fill inc", style: "display:block;width:" + (v / maxC * 100) + "%" })),
+    el("span", { class: "v" }, money(v), el("small", null, Math.round(v / inc * 100) + "%"))));
+  sec.append(bars);
+  return sec;
+}
+
+// Keep the picked day inside the shown month: today if it is this month, else the 1st.
+function dayInMonth() {
+  if (state.day && state.day.startsWith(state.month)) return state.day;
+  state.day = state.month === monthKey(new Date()) ? today() : state.month + "-01";
+  return state.day;
+}
+// Small check badge marking a day with a settle-up; sits apart from the spending total.
+// 地點：表單的下拉建議（最近用過的排前面），以及明細裡的小標記
+function knownPlaces() {
+  const seen = new Map();
+  for (const e of [...state.expenses].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0)))
+    if (e.place && !seen.has(e.place)) seen.set(e.place, true);
+  return [...seen.keys()].slice(0, 40);
+}
+function placeTag(name) {
+  const s = el("span", { class: "place" }); s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>';
+  s.append(name); return s;
+}
+function settleMark() { const s = document.createElement("span"); s.className = "smark"; s.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6.2l2 2 4-4.4"/></svg>'; return s; }
+function shortMoney(n) { n = Math.round(n); return n >= 100000 ? (Math.round(n / 1000) / 10) + "萬" : n.toLocaleString("zh-TW"); }
+
+function renderList() {
+  const items = renderMonth();
+  const list = $("list"); list.replaceChildren();
+  const settles = state.settlements.filter(s => (s.date || "").startsWith(state.month));
+  const incs = incomesIn(state.month);
+  const day = dayInMonth();
+
+  // Month calendar: each cell shows the day's spending; tapping a day shows its entries below.
+  const perDay = new Map(), settledDays = new Set(settles.map(s => s.date));
+  for (const e of items) perDay.set(e.date, (perDay.get(e.date) || 0) + (Number(e.amount) || 0));
+  const incDay = new Map();
+  for (const e of incs) incDay.set(e.date, (incDay.get(e.date) || 0) + (Number(e.amount) || 0));
+  const [y, m] = state.month.split("-").map(Number);
+  const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
+  const cal = el("div", { class: "cal", role: "grid", "aria-label": y + " 年 " + m + " 月月曆" });
+  for (const w of "日一二三四五六") cal.append(el("span", { class: "wd", "aria-hidden": "true" }, w));
+  for (let i = 0; i < first; i++) cal.append(el("span", { class: "blank" }));
+  const t = today();
+  for (let d = 1; d <= days; d++) {
+    const key = state.month + "-" + pad(d), sum = perDay.get(key) || 0;
+    const cls = "cell" + (key === day ? " sel" : "") + (key === t ? " today" : "") + (sum ? " has" : "");
+    const settled = settledDays.has(key), got = incDay.get(key) || 0;
+    cal.append(el("button", { type: "button", class: cls, "aria-pressed": String(key === day), "aria-label": m + " 月 " + d + " 日" + (sum ? "，花費 " + money(sum) : "，沒有支出") + (got ? "，收入 " + money(got) : "") + (settled ? "，有結清" : ""),
+      onclick: () => { state.day = key; renderList(); } },
+      settled ? settleMark() : null,
+      el("span", { class: "dnum" }, String(d)),
+      el("span", { class: "dsum" }, sum ? shortMoney(sum) : ""),
+      got ? el("span", { class: "dinc" }, "+" + shortMoney(got)) : null));
+  }
+  const total = items.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const isNow = state.month === monthKey(new Date());
+  const calHead = el("div", { class: "calhead" },
+    el("button", { type: "button", class: "arr", "aria-label": "上個月", onclick: () => shiftMonth(-1) }, "‹"),
+    el("button", { type: "button", class: "mid", title: isNow ? "" : "回到這個月", onclick: () => { if (!isNow) { state.slide = state.month > monthKey(new Date()) ? "l" : "r"; state.month = monthKey(new Date()); render(); } } },
+      el("span", { class: "label" }, y + " 年 " + m + " 月"),
+      el("span", { class: "total" }, money(total)),
+      el("span", { class: "sub" }, monthSubText(items) + (isNow ? "" : "・點這裡回本月"))),
+    el("button", { type: "button", class: "arr", "aria-label": "下個月", onclick: () => shiftMonth(1) }, "›"));
+  const calbox = el("section", { class: "calbox" + (state.slide ? " from-" + state.slide : "") }, calHead, cal);
+  state.slide = null;
+  // 左右滑換月份：往左滑看下個月，往右滑看上個月。
+  let sx = null, sy = 0;
+  calbox.addEventListener("touchstart", (e) => { if (e.touches.length !== 1) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  calbox.addEventListener("touchend", (e) => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftMonth(dx < 0 ? 1 : -1);
+  });
+  if (settles.length) calbox.append(el("div", { class: "callegend" }, settleMark(), "有結清的日子"));
+  list.append(calbox);
+
+  // The picked day's entries.
+  const rows = [...items.filter(e => e.date === day), ...incs.filter(e => e.date === day), ...settles.filter(s => s.date === day).map(s => ({ ...s, settlement: true }))];
+  rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const dd = new Date(day + "T00:00:00");
+  const sum = sumAmt(rows.filter(e => !e.settlement && e.kind !== "income")), got = sumAmt(rows.filter(e => e.kind === "income"));
+  const head = el("h2", null, el("span", null, (dd.getMonth() + 1) + " 月 " + dd.getDate() + " 日（" + "日一二三四五六"[dd.getDay()] + "）"),
+    el("span", null, got ? "收入 +" + money(got) + (sum ? "・支出 " + money(sum) : "") : money(sum)));
+  if (!rows.length) {
+    list.append(el("section", { class: "day" }, head, el("div", { class: "empty small" },
+      el("p", null, state.canWrite ? "這天沒有紀錄。按「＋ 記一筆」就會記在這一天。" : "這天沒有紀錄。"))));
+    return;
+  }
+  // Group the day: 平分 first, then each person's own entries (me first), then settle-ups.
+  const groups = new Map();
+  const order = ["shared", ...(state.members.includes(state.me) ? [state.me, ...state.members.filter(m => m !== state.me)] : state.members)];
+  const boxFor = (e) => {
+    const k = e.settlement ? "settle" : dayGroupOf(e);
+    if (!groups.has(k)) groups.set(k, { box: el("div", { class: "rows" }), spent: 0, got: 0 });
+    const g = groups.get(k);
+    if (e.kind === "income") g.got += Number(e.amount) || 0; else if (!e.settlement) g.spent += Number(e.amount) || 0;
+    return g.box;
+  };
+  for (const e of rows) {
+    if (e.settlement) {
+      const undo = el("button", { type: "button", class: "undo" }, "復原");
+      undo.hidden = !state.canWrite;
+      undo.onclick = async () => {
+        if (!undo.classList.contains("armed")) { undo.classList.add("armed"); undo.textContent = "確認復原"; return; }
+        try { await state.db.doc("settlements/" + e.id).delete(); toast("已復原這次結清"); } catch (err) { toast("沒有復原成功，請再試一次"); }
+      };
+      boxFor(e).append(el("div", { class: "row settled" },
+        el("span", { class: "cat", "aria-hidden": "true" }, "清"),
+        el("span", { class: "main" },
+          el("div", { class: "title" }, nameOf(e.from) + " 還給 " + nameOf(e.to)),
+          el("div", { class: "meta" }, (e.month ? monthLabel(e.month) + "份・" : "") + "結清 " + money(e.amount) + "，不算支出")),
+        undo));
+      continue;
+    }
+    if (e.kind === "income") {
+      const ic = incCatOf(e.category);
+      boxFor(e).append(el("button", { type: "button", class: "row inc", onclick: () => openSheet(e) },
+        el("span", { class: "cat", "aria-hidden": "true" }, icon(ic.id)),
+        el("span", { class: "main" },
+          el("div", { class: "title" }, e.note || ic.name),
+          el("div", { class: "meta" },
+            el("span", { class: "dot", style: "background:" + colorOf(e.receivedBy) }),
+            nameOf(e.receivedBy) + " 的收入",
+            el("span", { class: "tag inc" }, ic.name))),
+        el("span", { class: "amt inc" }, "+" + money(e.amount))));
+      continue;
+    }
+    const c = catOf(e.category);
+    boxFor(e).append(el("button", { type: "button", class: "row", onclick: () => openSheet(e) },
+      el("span", { class: "cat", "aria-hidden": "true" }, icon(c.id)),
+      el("span", { class: "main" },
+        el("div", { class: "title" }, e.note || c.name),
+        el("div", { class: "meta" },
+          el("span", { class: "dot", style: "background:" + colorOf(e.paidBy) }),
+          nameOf(e.paidBy) + " 付",
+          el("span", { class: "tag" }, e.split === "custom" ? "自訂分帳" : splitOf(e.split).name),
+          el("span", null, c.name),
+          e.card ? el("span", { class: "tag", title: e.cardRule ? e.cardRule + " " + e.cardRate + "%" : "" }, cardLabel(e)) : null,
+          e.auto ? el("span", { class: "tag auto", title: "從" + (e.source || "付款通知") + "自動記帳" }, "自動") : null,
+          e.place ? placeTag(e.place) : null)),
+      el("span", { class: "amt" }, money(e.amount))));
+  }
+  const sec = el("section", { class: "day" }, head);
+  const keys = [...order.filter(k => groups.has(k)), ...[...groups.keys()].filter(k => !order.includes(k) && k !== "settle"), ...(groups.has("settle") ? ["settle"] : [])];
+  for (const k of keys) {
+    const g = groups.get(k), person = k !== "shared" && k !== "settle";
+    const label = k === "shared" ? "平分" : k === "settle" ? "結清" : nameOf(k).replace(/（我）$/, "");
+    const amt = [g.spent ? money(g.spent) : "", g.got ? "收入 +" + money(g.got) : ""].filter(Boolean).join("・");
+    sec.append(el("h3", { class: "grp" },
+      el("span", null, person ? el("span", { class: "dot", style: "background:" + colorOf(k) }) : null, label),
+      el("span", null, amt)), g.box);
+  }
+  list.append(sec);
+}
+// Which group a day entry sits in: "shared", or the id of the person who bears all of it (or received the income).
+function dayGroupOf(e) {
+  if (e.kind === "income") return e.receivedBy || "shared";
+  const a = Number(e.amount) || 0;
+  if (a > 0) for (const id of state.members) if (shareOf(e, id) >= a) return id;
+  if (e.split === "payer" && e.paidBy) return e.paidBy;
+  return "shared";
+}
+
+function radios(container, name, options, value) {
+  container.replaceChildren();
+  options.forEach((o, i) => {
+    const id = name + "-" + o.id;
+    const input = el("input", { type: "radio", name, id, value: o.id });
+    if (o.id === value) input.checked = true;
+    const label = el("label", { for: id }, ...(o.color ? [el("span", { class: "dot", style: "background:" + o.color })] : []), ...(o.icon ? [icon(o.id)] : []), o.name);
+    container.append(input, label);
+  });
+}
+function picked(name) { const r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; }
+
+function openSheet(exp, pre) {
+  state.editing = exp || null;
+  state.formKind = exp && exp.kind === "income" ? "income" : "expense";
+  const isInc = state.formKind === "income";
+  state.importId = (pre && pre.importId) || null;
+  $("sheetTitle").textContent = exp ? (exp.auto ? "修改這筆（自動記帳）" : "修改這筆") : "記一筆";
+  $("amount").value = exp ? String(exp.amount) : (pre && pre.amount ? String(pre.amount) : "");
+  $("note").value = exp ? (exp.note || "") : ((pre && pre.note) || "");
+  $("place").value = exp ? (exp.place || "") : ((pre && pre.place) || "");
+  $("placeList").replaceChildren(...knownPlaces().map(v => el("option", { value: v })));
+  $("date").value = exp ? exp.date : ((pre && pre.date) || dayInMonth());
+  state.catAddOpen = false;
+  renderCats(isInc ? "income" : "expense", exp ? (isInc ? incCatOf(exp.category).id : catOf(exp.category).id) : ((pre && pre.category) || "food"));
+  const payers = state.members.length ? state.members : [state.me];
+  radios($("payers"), "payer", payers.map(id => ({ id, name: nameOf(id), color: colorOf(id) })), exp ? (isInc ? exp.receivedBy : exp.paidBy) : ((pre && pre.paidBy) || state.me));
+  radios($("splits"), "split", SPLITS, exp && !isInc ? exp.split : ((pre && pre.split) || "equal"));
+  state.formCard = exp ? (exp.card || "") : (pre ? (pre.card || "") : lastCard(picked("payer")));
+  state.formSource = pre ? (pre.sourceText || "") : "";
+  state.ruleTouched = !!(exp && exp.card);
+  state.formRule = exp && exp.card ? ruleIndexByName(cardById(exp.card), exp.cardRule) : -1;
+  renderCardField();
+  buildCustom((exp && !isInc ? exp : null) || (pre && pre.split === "custom" ? { amount: pre.amount, split: "custom", payerShare: pre.payerShare, paidBy: pre.paidBy || state.me } : null));
+  updateSplitHint();
+  $("err").hidden = true;
+  const del = $("del"); del.hidden = !exp || !state.canWrite; del.classList.remove("armed"); del.textContent = "刪除";
+  $("save").disabled = !state.canWrite;
+  $("save").textContent = exp ? "儲存修改" : "儲存";
+  $("kind").hidden = !!exp || !!pre;
+  setKind(state.formKind);
+  $("scrim").hidden = false; $("sheet").hidden = false;
+  if (!exp && !pre) setTimeout(() => $("amount").focus(), 50);
+}
+// 切換表單是記支出還是收入：收入不用地點、刷卡、分帳，類別換成收入類別。
+function setKind(k) {
+  state.formKind = k;
+  const inc = k === "income", exp = state.editing;
+  for (const b of $("kind").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.kind === k));
+  $("sheetTitle").textContent = exp ? (inc ? "修改這筆收入" : exp.auto ? "修改這筆（自動記帳）" : "修改這筆") : (inc ? "記一筆收入" : "記一筆");
+  $("noteLbl").textContent = inc ? "項目" : "品項";
+  $("note").placeholder = inc ? "例如：11 月薪水、年終獎金、股利" : "例如：全聯、晚餐火鍋、捷運";
+  $("payerLbl").textContent = inc ? "誰的收入" : "誰付的";
+  $("placeField").hidden = inc; $("splitField").hidden = inc;
+  renderCats(k, picked("cat"));
+  renderCardField();
+}
+// 類別 chips，最後一顆「＋ 新增」打開新增分類的小面板。
+function renderCats(kind, cur) {
+  const list = kind === "income" ? allIncCats() : allCats();
+  radios($("cats"), "cat", list.map(c => ({ id: c.id, name: c.name, icon: true })), list.some(c => c.id === cur) ? cur : list[0].id);
+  if (state.canWrite) $("cats").append(el("button", { type: "button", class: "chip-add", "aria-expanded": String(!!state.catAddOpen), "aria-controls": "catAdd", onclick: () => { state.catAddOpen = !state.catAddOpen; renderCats(kind, picked("cat")); if (state.catAddOpen) setTimeout(() => $("catName").focus(), 30); } }, "＋ 新增"));
+  renderCatAdd(kind);
+}
+function renderCatAdd(kind) {
+  const box = $("catAdd");
+  box.hidden = !state.catAddOpen; if (!state.catAddOpen) { box.replaceChildren(); return; }
+  const prevName = $("catName") ? $("catName").value : "", prevIcon = picked("caticon") || "tag";
+  const name = el("input", { class: "txt", id: "catName", maxlength: "8", autocomplete: "off", placeholder: kind === "income" ? "例如：兼職、租金收入" : "例如：寵物、醫療、孝親" });
+  name.value = prevName;
+  name.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); addCat(kind); } });
+  const icons = el("div", { class: "chips icons", role: "radiogroup", "aria-label": "圖示" });
+  radios(icons, "caticon", PICK_ICONS.map(id => ({ id, name: "", icon: true })), prevIcon);
+  icons.querySelectorAll("label").forEach((l, i) => l.setAttribute("aria-label", "圖示 " + (i + 1)));
+  box.replaceChildren(
+    el("div", { class: "row2" }, name, el("button", { type: "button", class: "ghost", onclick: () => addCat(kind) }, "新增")),
+    el("span", { class: "hint" }, "選一個圖示"), icons);
+  const mine = customOf(kind);
+  if (mine.length) {
+    const wrap = el("div", { class: "mine" });
+    for (const c of mine) wrap.append(armBtn("刪除「" + c.name + "」", "確定刪除？", async () => {
+      await state.db.doc("categories/" + c.id).delete();
+      state.customCats = state.customCats.filter(x => x.id !== c.id);
+      renderCats(kind, picked("cat") === c.id ? null : picked("cat"));
+      toast("已刪除，原本這類的紀錄會算在「其他」");
+    }));
+    box.append(el("span", { class: "hint" }, "你們新增的分類（兩人共用）："), wrap);
+  }
+}
+async function addCat(kind) {
+  const n = $("catName").value.trim();
+  if (!n) { $("catName").focus(); return; }
+  const list = kind === "income" ? allIncCats() : allCats();
+  const dup = list.find(c => c.name === n);
+  if (dup) { state.catAddOpen = false; renderCats(kind, dup.id); toast("已經有「" + n + "」了，幫你選好了"); return; }
+  const id = "c_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const body = { name: n, kind, icon: picked("caticon") || "tag", color: (state.customCats || []).length % EXTRA_COLORS.length, createdBy: state.me, createdAt: Date.now() };
+  try { await state.db.doc("categories/" + id).set(body); }
+  catch (e) { toast("沒有存成功，請再試一次"); return; }
+  if (!customCat(id)) state.customCats = [...(state.customCats || []), { id, ...body }];
+  state.catAddOpen = false; $("catName").value = "";
+  renderCats(kind, id);
+  toast("已新增「" + n + "」");
+}
+function closeSheet() { closeKeypad(); $("scrim").hidden = true; $("sheet").hidden = true; state.editing = null; state.importId = null; }
+// Two linked share inputs, one per person; typing in one fills the other with the remainder.
+function shareIds() { const ids = state.members.length ? [...state.members] : [state.me]; if (ids.length < 2) ids.push("partner"); return ids; }
+function buildCustom(exp) {
+  const box = $("customBox"); box.replaceChildren();
+  const amt = exp ? Number(exp.amount) || 0 : 0;
+  shareIds().forEach((id, i) => {
+    let v = "";
+    if (exp && exp.split === "custom") { const ps = Number(exp.payerShare) || 0; v = String(id === exp.paidBy ? ps : Math.round((amt - ps) * 100) / 100); }
+    const input = el("input", { id: "share-" + i, class: "calcin", inputmode: "none", autocomplete: "off", placeholder: "0", "data-who": id });
+    input.value = v;
+    input.addEventListener("input", () => fillOther(i));
+    box.append(el("div", { class: "crow" },
+      el("label", { class: "who", for: "share-" + i }, el("span", { class: "dot", style: "background:" + (id === "partner" ? "var(--p2)" : colorOf(id)) }), (id === "partner" ? "另一半" : nameOf(id)) + " 負擔"),
+      el("div", { class: "money-in" }, el("span", null, "NT$"), input)));
+  });
+}
+// Amounts may be typed as arithmetic ("120+35", "900/3", "(80+40)*2"). Small parser, no eval.
+function calc(v) {
+  const src = String(v).normalize("NFKC").replace(/[,\s]/g, "").replace(/[×xX＊]/g, "*").replace(/[÷／]/g, "/").replace(/[−–—]/g, "-");
+  if (!src) return NaN;
+  let i = 0;
+  const peek = () => src[i];
+  function factor() {
+    if (peek() === "-") { i++; return -factor(); }
+    if (peek() === "+") { i++; return factor(); }
+    if (peek() === "(") { i++; const v = expr(); if (src[i++] !== ")") throw 0; return v; }
+    const m = /^\d*\.?\d+|^\d+\./.exec(src.slice(i)); if (!m) throw 0;
+    i += m[0].length; return parseFloat(m[0]);
+  }
+  function term() { let v = factor(); while (peek() === "*" || peek() === "/") { const op = src[i++], r = factor(); v = op === "*" ? v * r : v / r; } return v; }
+  function expr() { let v = term(); while (peek() === "+" || peek() === "-") { const op = src[i++], r = term(); v = op === "+" ? v + r : v - r; } return v; }
+  try { const v = expr(); return i === src.length && isFinite(v) ? v : NaN; } catch (e) { return NaN; }
+}
+function hasOp(v) { return /[-+*/×÷xX−]/.test(String(v).normalize("NFKC").replace(/^\s*-/, "")); }
+function round2(v) { return Math.round(v * 100) / 100; }
+// Calculator keypad replaces the phone keyboard (inputmode="none") for .calcin fields; a physical keyboard still types.
+function openKeypad(inp) {
+  state.kpTarget = inp;
+  // 表單比較短（例如記收入）時先固定高度，加上鍵盤留白也不會把整張表單往上推。
+  const sh = inp.closest(".sheet"); if (sh && !sh.style.height) sh.style.height = sh.offsetHeight + "px";
+  $("keypad").hidden = false;
+  document.body.classList.add("kp-open");
+  document.documentElement.style.setProperty("--kp-h", $("keypad").offsetHeight + "px");
+  showCalc(inp); setTimeout(() => inp.scrollIntoView({ block: "nearest" }), 30);
+}
+function closeKeypad() { $("keypad").hidden = true; document.body.classList.remove("kp-open"); state.kpTarget = null; $("sheet").style.height = ""; }
+function pressKey(k) {
+  const inp = state.kpTarget; if (!inp) return;
+  const v = inp.value, a = inp.selectionStart ?? v.length, z = inp.selectionEnd ?? a;
+  let nv = v, pos = a;
+  if (k === "=" || k === "done") { const r = calc(v); if (hasOp(v) && r >= 0) { nv = String(round2(r)); pos = nv.length; } }
+  else if (k === "clear") { nv = ""; pos = 0; }
+  else if (k === "back") { if (a !== z) { nv = v.slice(0, a) + v.slice(z); } else if (a > 0) { nv = v.slice(0, a - 1) + v.slice(a); pos = a - 1; } }
+  else { nv = v.slice(0, a) + k + v.slice(z); pos = a + k.length; }
+  if (nv !== v) { inp.value = nv; inp.dispatchEvent(new Event("input", { bubbles: true })); }
+  try { inp.setSelectionRange(pos, pos); } catch (e) {}
+  if (k === "done") { inp.blur(); closeKeypad(); } else showCalc(inp);
+}
+function showCalc(inp) {
+  const v = inp.value, out = $("kpOut");
+  if (!hasOp(v)) { out.textContent = ""; out.classList.remove("bad"); return; }
+  const r = calc(v);
+  out.classList.toggle("bad", !(r > 0));
+  out.textContent = r > 0 ? "= NT$ " + round2(r).toLocaleString("zh-TW", { maximumFractionDigits: 2 }) : (isNaN(r) ? "算式還沒完成" : "= " + round2(r));
+}
+function num(v) { return String(v).trim() === "" ? 0 : calc(v); }
+function fillOther(i) {
+  const total = num($("amount").value), mine = num($("share-" + i).value), other = $("share-" + (1 - i));
+  if (total > 0 && mine >= 0 && mine <= total && $("share-" + i).value !== "") other.value = String(Math.round((total - mine) * 100) / 100);
+}
+function updateSplitHint() {
+  $("customBox").hidden = picked("split") !== "custom";
+  let h = splitOf(picked("split")).hint;
+  if (state.members.length < 2 && picked("split") !== "payer") h += " 另一半第一次打開這個網頁後，就會出現在「誰付的」裡。";
+  $("splitHint").textContent = h;
+}
+
+async function save(ev) {
+  ev.preventDefault();
+  const amount = calc($("amount").value);
+  const err = $("err");
+  if (!(amount > 0)) { err.textContent = hasOp($("amount").value) && isNaN(amount) ? "金額算式看不懂，請檢查一下。" : "請輸入大於 0 的金額。"; err.hidden = false; $("amount").focus(); return; }
+  if (!$("date").value) { err.textContent = "請選擇日期。"; err.hidden = false; return; }
+  if (state.formKind === "income") return saveIncome(amount);
+  const body = {
+    amount: Math.round(amount * 100) / 100,
+    note: $("note").value.trim(),
+    place: $("place").value.trim(),
+    category: picked("cat") || "other",
+    date: $("date").value,
+    paidBy: picked("payer") || state.me,
+    split: picked("split") || "equal",
+  };
+  const card = cardById(state.formCard);
+  if (card && card.owner === body.paidBy) {
+    const ri = state.formRule;
+    Object.assign(body, { card: card.id, cardName: card.name, cardRule: ri >= 0 && card.rules[ri] ? card.rules[ri].name : "", cardRate: ruleRate(card, ri) });
+  }
+  if (body.split === "custom") {
+    const ids = shareIds(), vals = [num($("share-0").value), num($("share-1").value)];
+    if (vals.some(v => !(v >= 0)) || Math.abs(vals[0] + vals[1] - body.amount) > 0.01) {
+      err.textContent = "兩人負擔的金額加起來要等於 " + money(body.amount) + "。"; err.hidden = false; return;
+    }
+    body.payerShare = vals[ids.indexOf(body.paidBy) === 1 ? 1 : 0];
+  }
+  $("save").disabled = true;
+  try {
+    if (state.editing) {
+      const keep = {};
+      for (const k of ["auto", "source", "importId"]) if (state.editing[k] != null) keep[k] = state.editing[k];
+      await state.db.doc("expenses/" + state.editing.id).set({ ...body, ...keep, createdBy: state.editing.createdBy || state.me, createdAt: state.editing.createdAt || Date.now(), updatedAt: Date.now() });
+      toast("已更新");
+    } else {
+      const ref = await state.db.collection("expenses").add({ ...body, createdBy: state.me, createdAt: Date.now() });
+      if (state.importId) { try { await state.db.doc("imports/" + state.importId).set({ status: "added", expense: ref.id, at: Date.now(), by: state.me }); } catch (e) {} }
+      toast("已記下");
+    }
+    state.month = body.date.slice(0, 7); state.day = body.date;
+    rememberCard(body.paidBy, body.card || "");
+    closeSheet();
+  } catch (e) {
+    err.textContent = e && e.code === "invalid_argument" ? "你目前沒有記帳權限，請請帳本擁有者把你設為可編輯。" : "沒有存成功，請檢查網路後再按一次儲存。";
+    err.hidden = false;
+  } finally { $("save").disabled = !state.canWrite; }
+}
+
+async function saveIncome(amount) {
+  const err = $("err");
+  const body = {
+    amount: Math.round(amount * 100) / 100,
+    note: $("note").value.trim(),
+    category: picked("cat") || "iother",
+    date: $("date").value,
+    receivedBy: picked("payer") || state.me,
+  };
+  $("save").disabled = true;
+  try {
+    if (state.editing) {
+      await state.db.doc("incomes/" + state.editing.id).set({ ...body, createdBy: state.editing.createdBy || state.me, createdAt: state.editing.createdAt || Date.now(), updatedAt: Date.now() });
+      toast("已更新");
+    } else {
+      await state.db.collection("incomes").add({ ...body, createdBy: state.me, createdAt: Date.now() });
+      toast("已記下收入");
+    }
+    state.month = body.date.slice(0, 7); state.day = body.date;
+    closeSheet();
+  } catch (e) {
+    err.textContent = e && e.code === "invalid_argument" ? "你目前沒有記帳權限，請請帳本擁有者把你設為可編輯。" : "沒有存成功，請檢查網路後再按一次儲存。";
+    err.hidden = false;
+  } finally { $("save").disabled = !state.canWrite; }
+}
+
+async function remove() {
+  const del = $("del");
+  if (!del.classList.contains("armed")) { del.classList.add("armed"); del.textContent = "再按一次確認刪除"; return; }
+  try { await state.db.doc((state.editing.kind === "income" ? "incomes/" : "expenses/") + state.editing.id).delete(); toast("已刪除"); closeSheet(); }
+  catch (e) { $("err").textContent = "沒有刪除成功，請再試一次。"; $("err").hidden = false; }
+}
+
+// ---- Auto-logging inbox: iPhone Shortcuts write payments into a Notion database; this reads them back.
+const NOTION = { server: "Notion", tool: "notion-query-data-sources", source: "collection://c1eb49ab-0241-4f40-84bc-4296ef5b89e2", dataSourceId: "c1eb49ab-0241-4f40-84bc-4296ef5b89e2", dbUrl: "https://www.notion.so/d7b4459faa034409b24a9a62b789f5f3" };
+const inbox = { mcp: null, noNotion: false, perm: "unavailable", status: "idle", rows: [], error: "", imports: {}, showGuide: false };
+// The code each person's Shortcut writes into 付款人, so imports know who paid.
+function payerCode(id) { return id ? String(id).replace(/[^A-Za-z0-9]/g, "").slice(-6) : ""; }
+function notionId(row) { const m = String(row.url || "").match(/([0-9a-f]{32})/i); return m ? m[1] : ""; }
+function parseAmount(row) {
+  if (typeof row["金額"] === "number" && row["金額"] > 0) return row["金額"];
+  const text = [row["通知內容"], row["商家"]].filter(Boolean).join(" ");
+  const m = text.match(/(?:NT\$|TWD|NTD|\$)\s*([\d,]+(?:\.\d+)?)/i) || text.match(/([\d,]+(?:\.\d+)?)\s*元/);
+  return m ? Number(m[1].replace(/,/g, "")) : 0;
+}
+const CAT_WORDS = [
+  ["grocery", /全聯|家樂福|好市多|costco|美廉社|頂好|超市|寶雅|屈臣氏|康是美/i],
+  ["transport", /捷運|高鐵|台鐵|uber|計程車|悠遊卡|一卡通|加油|中油|台塑|停車|ubike|客運/i],
+  ["drink", /飲料|手搖|咖啡|coffee|cafe|星巴克|starbucks|路易莎|cama|嵐|清心|迷客夏|可不可|麻古|茶湯會|龜記|五桐號|大苑子|coco|得正|奶茶|紅茶|綠茶|茶飲|果汁|鮮奶/i],
+  ["food", /餐|食|麵|飯|甜點|麵包|烘焙|bakery|brunch|早午餐|便當|滷味|小吃|麥當勞|肯德基|摩斯|foodpanda|ubereats|7-?eleven|統一超商|全家|萊爾富|ok mart/i],
+  ["fun", /電影|影城|威秀|netflix|spotify|ktv|遊戲|steam|演唱會/i],
+  ["travel", /飯店|旅館|hotel|airbnb|航空|機票|agoda|booking|klook|kkday/i],
+  ["shopping", /momo|蝦皮|shopee|pchome|uniqlo|zara|百貨|誠品|amazon/i],
+  ["home", /電費|水費|瓦斯|台電|電信|中華電信|台灣大哥大|遠傳|房租|管理費|ikea|特力屋/i],
+];
+function guessCat(text) { for (const c of customOf("expense")) if (c.name && (text || "").includes(c.name)) return c.id; for (const [id, re] of CAT_WORDS) if (re.test(text || "")) return id; return "other"; }
+function rowDate(row) {
+  const v = row["date:時間:start"];
+  const d = v ? new Date(v) : new Date();
+  return isNaN(d) ? today() : d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+// LINE Pay 通知：「LINE Pay 付款 NT$ 45 付款完成。 商店名稱: 50嵐-穎冠」，有時後面接「 :  回饋: …」
+// 玉山截圖辨識：「… 網路消費： Y 商店名稱： SHOPEE * 520chen520 ※商店名稱僅供參考 …」
+// 國泰：「【刷卡通知】金額NT$458元 卡號末四碼0657於 2026/10/18 15:02在全聯門市－ＰＸＰａｙ 刷卡。…」
+function parsedMerchant(row) {
+  const raw = String(row["通知內容"] || "").normalize("NFKC");
+  const m = raw.match(/商店名稱\s*[:：]\s*(.+?)\s*(?:\s[:：]|回饋|※|申請單筆|查詢及確認|$)/)
+    || raw.match(/\d{1,2}:\d{2}\s*在\s*(.+?)\s*(?:刷卡|消費|交易)/);
+  return m ? m[1].trim() : "";
+}
+function rowMerchant(row) { return parsedMerchant(row) || row["商家"] || row["來源"] || ""; }
+// 猜類別用的文字：抓得到商家就只看商家，免得卡片上的「悠遊卡」、優惠文字之類誤判
+function catText(row) {
+  return parsedMerchant(row) || [row["商家"], row["通知內容"]].filter(Boolean).join(" ");
+}
+// 同一筆刷卡可能同時有 Apple Pay 和銀行通知：同一天、同金額就提醒
+function maybeDup(row, rows) {
+  const amt = parseAmount(row), day = rowDate(row);
+  if (!amt) return false;
+  return rows.some(o => o !== row && parseAmount(o) === amt && rowDate(o) === day)
+    || state.expenses.some(e => Number(e.amount) === amt && e.date === day);
+}
+function rowPayer(row) {
+  const code = String(row["付款人"] || "").trim();
+  return state.members.find(id => payerCode(id) && payerCode(id) === code) || null;
+}
+
+async function initInbox(use) {
+  if (!state.canWrite) return;
+  const mcp = await use("mcp");
+  const perms = mcp ? await use("permissions") : null;
+  inbox.perm = mcp ? (perms ? await perms.state("mcp:" + NOTION.server).catch(() => "unavailable") : "prompt") : "unavailable";
+  // Without Notion this viewer can still set up their own Shortcut; imports happen on the other person's visit.
+  if (!mcp || inbox.perm === "unavailable" || inbox.perm === "denied") { inbox.noNotion = true; renderInbox(); return; }
+  inbox.mcp = mcp;
+  state.db.collection("imports").limit(1000).onSnapshot((snap) => {
+    inbox.imports = {}; for (const d of snap.docs) inbox.imports[d.id] = d.data();
+    renderInbox();
+  });
+  if (inbox.perm === "granted") loadInbox(); else renderInbox();
+}
+
+async function loadInbox() {
+  if (!inbox.mcp || inbox.status === "loading") return;
+  inbox.status = "loading"; renderInbox();
+  try {
+    const res = await inbox.mcp.callTool(NOTION.server, NOTION.tool, { data: {
+      mode: "rows", data_source_url: NOTION.source, limit: 100,
+      filter: { type: "group", operator: "and", filters: [{ type: "property", property: "時間", propertyType: "date", operator: "date_is_on_or_after", value: { type: "relative", value: "one_month_ago" } }] },
+      sort: [{ property: "時間", direction: "descending" }] } });
+    const p = res && res.payload;
+    inbox.rows = (p && Array.isArray(p.results)) ? p.results : [];
+    inbox.status = "ok"; inbox.error = "";
+  } catch (e) {
+    inbox.status = "error";
+    const code = e && e.code;
+    inbox.error = code === "needs_reauth" ? "Notion 的連線過期了，請到 claude.ai 的「設定 > 連接器」重新連接 Notion。"
+      : code === "server_not_connected" ? "這個帳號還沒連接 Notion。到 claude.ai 的「設定 > 連接器」連接後就能匯入。"
+      : code === "not_in_manifest" || code === "approval_required" ? "需要你允許帳本讀取 Notion，按「讀取付款紀錄」時會再問一次。"
+      : code === "tool_error" ? "Notion 回報錯誤：找不到「待記帳」資料表，或它被移動、刪除了。"
+      : "暫時連不上 Notion，等一下再按「重新整理」。";
+  }
+  renderInbox();
+  if (inbox.status === "ok") { await autoImport(); autoTakeNearby(); }
+}
+// 有金額、知道誰付的付款直接記進帳本（標「自動」）。缺金額、不知道付款人、或可能重複的，留在上面讓人確認。
+// 只處理這個功能上線後的付款，之前留著沒確認的照舊手動處理。
+const AUTO_SINCE = "2026-10-21";
+function canAutoImport(row, rows) {
+  return parseAmount(row) > 0 && !!rowPayer(row) && rowDate(row) >= AUTO_SINCE && !maybeDup(row, rows);
+}
+async function autoImport() {
+  if (inbox.importing || !state.canWrite) return;
+  inbox.importing = true;
+  let n = 0;
+  try {
+    const rows = pendingRows();
+    for (const r of rows.filter(r => canAutoImport(r, rows))) {
+      const id = notionId(r);
+      // 文件 id 固定用 Notion 那筆的 id：兩人同時打開帳本也只會記一次。
+      const ref = state.db.doc("expenses/auto_" + id);
+      try {
+        const snap = await ref.get();
+        if (!snap.exists) {
+          const sp = rowSplit(r);
+          const body = { amount: Math.round(parseAmount(r) * 100) / 100, note: rowMerchant(r), place: String(r["地點"] || "").trim(), category: guessCat(catText(r)),
+            date: rowDate(r), paidBy: rowPayer(r), split: sp.split || "equal", auto: true, source: r["來源"] || "", importId: id, createdBy: state.me, createdAt: Date.now() };
+          if (body.split === "custom") body.payerShare = Math.min(body.amount, sp.payerShare || 0);
+          Object.assign(body, cardFieldsFor(body.paidBy, rowCardText(r)));
+          await ref.set(body);
+          n++;
+        }
+        await state.db.doc("imports/" + id).set({ status: "added", expense: "auto_" + id, auto: true, at: Date.now(), by: state.me });
+        inbox.imports[id] = { status: "added" };
+      } catch (e) { /* 這筆留在待確認，下次再試 */ }
+    }
+  } finally { inbox.importing = false; }
+  if (n) { renderInbox(); toast("自動記下 " + n + " 筆"); }
+}
+// 「記一筆」捷徑送來的紀錄（通知內容含「附近店家」、5 分鐘內、自己的）回到帳本時直接打開表單，店家已填好，只差金額。
+const autoTaken = new Set();
+function autoTakeNearby() {
+  if (!$("sheet").hidden) return;
+  const now = Date.now();
+  const row = pendingRows().find(r => {
+    const t = Date.parse(r["date:時間:start"] || "");
+    return /附近店家/.test(String(r["通知內容"] || "")) && (rowPayer(r) || state.me) === state.me
+      && t > now - 5 * 60 * 1000 && !autoTaken.has(notionId(r));
+  });
+  if (!row) return false;
+  autoTaken.add(notionId(row)); takeRow(row);
+  if (!$("amount").value) setTimeout(() => $("amount").focus(), 80);
+  return true;
+}
+
+function pendingRows() { return inbox.rows.filter(r => { const id = notionId(r); return id && !inbox.imports[id]; }); }
+
+async function skipRow(row) {
+  try { await state.db.doc("imports/" + notionId(row)).set({ status: "skipped", at: Date.now(), by: state.me }); toast("已略過"); }
+  catch (e) { toast("沒有存成功，請再試一次"); }
+}
+// 「記一筆」捷徑把分帳方式寫在通知內容：「附近店家 平分」「附近店家 付款人自己的」「附近店家 幫對方付」「附近店家 自訂金額 120」（120 = 付款人自己負擔）。
+function rowSplit(row) {
+  const t = String(row["通知內容"] || "").normalize("NFKC");
+  if (!/附近店家/.test(t)) return {};
+  if (/付款人自己/.test(t)) return { split: "payer" };
+  if (/幫對方付/.test(t)) return { split: "other" };
+  const m = t.match(/自訂(?:金額)?\s*([\d,]+(?:\.\d+)?)/);
+  if (m) return { split: "custom", payerShare: Number(m[1].replace(/,/g, "")) };
+  return { split: "equal" };
+}
+function takeRow(row) {
+  const text = catText(row);
+  openSheet(null, { amount: parseAmount(row), note: rowMerchant(row), category: guessCat(text), date: rowDate(row), paidBy: rowPayer(row) || state.me, place: String(row["地點"] || "").trim(), importId: notionId(row), ...rowSplit(row), card: (cardForText(rowPayer(row) || state.me, rowCardText(row)) || {}).id || "", sourceText: rowCardText(row) });
+}
+
+function copyBtn(text) {
+  const b = el("button", { type: "button", class: "ghost" }, "複製");
+  b.onclick = async () => { try { await navigator.clipboard.writeText(text); b.textContent = "已複製"; } catch (e) { b.textContent = "請長按文字複製"; } setTimeout(() => b.textContent = "複製", 1800); };
+  return b;
+}
+
+function renderGuide() {
+  const code = payerCode(state.me);
+  const body = '{"parent":{"type":"data_source_id","data_source_id":"' + NOTION.dataSourceId + '"},"properties":{"商家":{"title":[{"text":{"content":"【商家】"}}]},"付款人":{"rich_text":[{"text":{"content":"' + code + '"}}]},"時間":{"date":{"start":"【時間】"}},"來源":{"rich_text":[{"text":{"content":"【來源】"}}]},"通知內容":{"rich_text":[{"text":{"content":"【金額】 【通知內容】"}}]},"地點":{"rich_text":[{"text":{"content":"【地點】"}}]}}}';
+  const kv = (label, text, note) => el("div", { class: "kv" }, el("div", { class: "row2" }, el("b", null, label), copyBtn(text)), el("div", { class: "code" }, text), note ? el("p", { class: "muted" }, note) : null);
+  return el("div", { class: "guide" },
+    el("p", { class: "muted" }, "兩人各自在自己的 iPhone 設定一次。你的付款人代號是 ", el("b", null, code), "，另一半打開這裡會看到自己的代號。"),
+    el("ol", null,
+      el("li", null, "（只要做一次，兩人共用）用電腦打開 Notion：「設定」>「連結」(Connections)，打開「開發者模式」，再按「＋ 新增連結」(New connection)，名稱隨意，例如「記帳捷徑」。建好後按它旁邊的「⋯」複製金鑰（ntn_ 開頭）。舊版 Notion 這裡叫「整合」，入口是 notion.so/my-integrations。"),
+      el("li", null, "在 Notion 打開「待記帳」資料表，右上角「⋯」>「連結」，加入剛剛建的連結。"),
+      el("li", null, "iPhone 捷徑 App >「自動化」> 新增：Apple Pay 用「交易」(選你的卡)；LINE Pay 用「通知」(選 LINE)。選「立即執行」，關掉「執行時通知」。"),
+      el("li", null, "動作依序加：「取得目前位置」(要記地點才需要) →「格式化日期」(目前日期，格式 ISO 8601) →「取代文字」(把通知內文或商家名稱裡的 \" 換成 '，免得格式壞掉) →「文字」(貼上下面的內容，把【】換成捷徑變數；Apple Pay 的金額、商家用交易的變數，LINE Pay 把通知內文放進【通知內容】，【地點】放目前位置的名稱) →「取得 URL 內容」。"),
+      el("li", null, "「取得 URL 內容」設定：方法 POST，標頭加三個，請求本文選「檔案」並放入上一步的文字。")),
+    kv("網址", "https://api.notion.com/v1/pages"),
+    kv("標頭 Authorization", "Bearer 你的金鑰", "「Bearer 」後面接第 1 步複製的金鑰，中間有一個空格。"),
+    kv("標頭 Notion-Version", "2025-09-03"),
+    kv("標頭 Content-Type", "application/json"),
+    kv("文字內容", body, "【來源】填 Apple Pay、LINE Pay 或通知的標題，空白也可以。金額寫在通知內容裡就好，帳本會自己抓出數字。"),
+    el("p", { class: "muted" }, "設好之後，付款完打開帳本，這裡就會出現待確認的紀錄。"));
+}
+
+function renderInbox() {
+  const box = $("inbox");
+  if (!state.canWrite || (!inbox.mcp && !inbox.noNotion)) { box.hidden = true; return; }
+  box.hidden = false; box.replaceChildren();
+  if (inbox.noNotion) { box.hidden = true; return; }
+  if (false) {
+    box.append(el("div", { class: "ihead" }, el("h2", null, "自動記帳")),
+      el("p", { class: "muted" }, "你只要在自己的 iPhone 設定好捷徑，付款就會自動送到 Notion。有連接 Notion 的那位打開帳本時，就會把它們匯入讓你們確認。"));
+    const t = el("button", { type: "button", class: "linkbtn" }, inbox.showGuide ? "收起捷徑設定" : "捷徑怎麼設定？");
+    t.onclick = () => { inbox.showGuide = !inbox.showGuide; renderInbox(); };
+    box.append(el("div", null, t));
+    if (inbox.showGuide) box.append(renderGuide());
+    return;
+  }
+  const rows = pendingRows();
+  const refresh = el("button", { type: "button", class: "ghost" }, inbox.status === "loading" ? "讀取中…" : (inbox.status === "idle" ? "讀取付款紀錄" : "重新整理"));
+  refresh.disabled = inbox.status === "loading";
+  refresh.onclick = loadInbox;
+  box.append(el("div", { class: "ihead" }, el("h2", null, "自動記帳", rows.length ? el("span", { class: "count" }, String(rows.length)) : null), refresh));
+  if (inbox.status === "idle") box.append(el("p", { class: "muted" }, "捷徑送到 Notion「待記帳」的付款會自動記進帳本，明細上標「自動」。缺金額或可能重複的會留在這裡讓你確認。第一次讀取時 claude.ai 會問你是否允許。"));
+  else if (inbox.status === "error") box.append(el("p", { class: "muted" }, inbox.error));
+  else if (inbox.status === "ok" && !rows.length) box.append(el("p", { class: "muted" }, "目前沒有待確認的付款。新的付款會自動記進帳本，明細上標「自動」。"));
+  for (const r of rows) {
+    const amt = parseAmount(r), payer = rowPayer(r), text = catText(r);
+    const skip = el("button", { type: "button", class: "ghost" }, "略過"); skip.onclick = () => skipRow(r);
+    const go = el("button", { type: "button", class: "go" }, "記下"); go.onclick = () => takeRow(r);
+    const d = new Date(r["date:時間:start"] || Date.now());
+    box.append(el("div", { class: "pend" },
+      el("span", { class: "cat", "aria-hidden": "true" }, icon(guessCat(text))),
+      el("span", { class: "main" },
+        el("div", { class: "title" }, rowMerchant(r) || "（沒有商家名稱）"),
+        el("div", { class: "meta" },
+          payer ? el("span", { class: "dot", style: "background:" + colorOf(payer) }) : null,
+          (payer ? nameOf(payer) : "不確定是誰") + " 付",
+          r["來源"] ? el("span", { class: "tag" }, r["來源"]) : null,
+          maybeDup(r, rows) ? el("span", { class: "tag dup" }, "可能重複") : null,
+          r["地點"] ? placeTag(r["地點"]) : null,
+          isNaN(d) ? null : el("span", null, (d.getMonth() + 1) + "/" + d.getDate() + (r["date:時間:is_datetime"] ? " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) : "")))),
+      el("span", { class: "amt" }, amt ? money(amt) : "金額？"),
+      el("div", { class: "acts" }, skip, go)));
+  }
+  const toggle = el("button", { type: "button", class: "linkbtn" }, inbox.showGuide ? "收起捷徑設定" : "捷徑怎麼設定？");
+  toggle.onclick = () => { inbox.showGuide = !inbox.showGuide; renderInbox(); };
+  box.append(el("div", null, toggle));
+  if (inbox.showGuide) box.append(renderGuide());
+}
+
+// ---- 信用卡回饋：每人設定自己的卡（一般回饋 %、加碼規則、每月上限），記帳時選刷哪張卡，統計頁估算每月回饋。
+// cards/{id}: { owner, name, base, cap, rules: [{ name, rate, words }], autoWords, createdAt }
+// 支出上記 card / cardName / cardRule / cardRate（存當下的比例，之後改規則不會動到舊紀錄）。
+function splitWords(s) { return String(s || "").normalize("NFKC").split(/[,，、;；\n]/).map(w => w.trim().toLowerCase()).filter(Boolean); }
+function hasWord(text, words) { const t = String(text || "").normalize("NFKC").toLowerCase(); return splitWords(words).some(w => t.includes(w)); }
+function cardsOf(id) { return state.cards.filter(c => c.owner === id); }
+function cardById(id) { return id ? state.cards.find(c => c.id === id) || null : null; }
+function ruleIndexByName(card, name) { return card && name ? (card.rules || []).findIndex(r => r.name === name) : -1; }
+function matchRule(card, text) { return card ? (card.rules || []).findIndex(r => hasWord(text, r.words || r.name)) : -1; }
+function ruleRate(card, i) { return i >= 0 && card.rules[i] ? Number(card.rules[i].rate) || 0 : Number(card.base) || 0; }
+function cardForText(payer, text) { return cardsOf(payer).find(c => c.autoWords && hasWord(text, c.autoWords)) || null; }
+function rowCardText(row) { return [row["來源"], row["商家"], row["通知內容"]].filter(Boolean).join(" "); }
+function cardFieldsFor(payer, text) {
+  const card = cardForText(payer, text); if (!card) return {};
+  const i = matchRule(card, text);
+  return { card: card.id, cardName: card.name, cardRule: i >= 0 ? card.rules[i].name : "", cardRate: ruleRate(card, i) };
+}
+function cardLabel(e) { const c = cardById(e.card); return (c ? c.name : e.cardName || "信用卡"); }
+function cashOf(e) { return e.card ? (Number(e.amount) || 0) * (Number(e.cardRate) || 0) / 100 : 0; }
+function fmtRate(r) { return (Math.round((Number(r) || 0) * 100) / 100) + "%"; }
+// 記住每個人上次刷的卡，下次記帳預設帶入。
+function lastCard(payer) { let v = ""; try { v = localStorage.getItem("ledger.card." + payer) || ""; } catch (e) {} return cardById(v) && cardById(v).owner === payer ? v : ""; }
+function rememberCard(payer, id) { try { localStorage.setItem("ledger.card." + payer, id); } catch (e) {} }
+
+function renderCardField() {
+  if (state.formKind === "income") { $("cardField").hidden = true; return; }
+  const payer = picked("payer") || state.me, cards = cardsOf(payer), f = $("cardField");
+  if (!cards.length) { f.hidden = true; state.formCard = ""; return; }
+  f.hidden = false;
+  if (state.formCard && !cards.some(c => c.id === state.formCard)) state.formCard = "";
+  radios($("cardChips"), "card", [{ id: "", name: "沒刷卡" }, ...cards.map(c => ({ id: c.id, name: c.name }))], state.formCard);
+  const card = cardById(state.formCard), rc = $("ruleChips");
+  if (card && !state.ruleTouched) state.formRule = matchRule(card, [$("note").value, $("place").value, state.formSource].join(" "));
+  if (card && (card.rules || []).length) {
+    rc.hidden = false;
+    radios(rc, "rule", [{ id: "-1", name: "一般 " + fmtRate(card.base) }, ...card.rules.map((r, i) => ({ id: String(i), name: r.name + " " + fmtRate(r.rate) }))], String(state.formRule));
+  } else { rc.hidden = true; rc.replaceChildren(); state.formRule = -1; }
+  cardHint();
+}
+function cardHint() {
+  const card = cardById(state.formCard), h = $("cardHint");
+  if (!card) { h.textContent = ""; return; }
+  const rate = ruleRate(card, state.formRule), amt = calc($("amount").value);
+  h.textContent = "回饋 " + fmtRate(rate) + (amt > 0 ? "，這筆約 NT$ " + round2(amt * rate / 100).toLocaleString("zh-TW") : "") + (card.cap ? "。這張卡每月最多回饋 " + money(card.cap) + "。" : "。");
+}
+
+// 統計頁的回饋卡片：這個月每張卡刷多少、估計回饋多少（超過每月上限就以上限計）。
+function cashCard(items) {
+  const manage = el("button", { type: "button", class: "ghost" }, "管理信用卡"); manage.onclick = () => openCards();
+  manage.hidden = !state.canWrite;
+  const head = el("div", { class: "card-head" }, el("h2", null, "信用卡回饋"), manage);
+  const hasUni = state.cards.some(c => /unicard/i.test(c.name));
+  if (!state.cards.length) return el("section", { class: "card" }, head, el("p", { class: "cap" }, "設定你們各自的信用卡和回饋比例（例如 Unicard 用 LINE Pay 3%），記帳時選刷哪張卡，這裡就會算出每個月大概拿回多少。"));
+  const ppl = state.members.length ? state.members : [state.me];
+  const grid = el("div", { class: "cash" }, el("span"), el("span", { class: "h" }, "刷卡"), el("span", { class: "h" }, "回饋"));
+  let total = 0, any = false;
+  for (const id of ppl) for (const c of cardsOf(id)) {
+    const its = items.filter(e => e.card === c.id);
+    const spend = its.reduce((t, e) => t + (Number(e.amount) || 0), 0);
+    let cash = its.reduce((t, e) => t + cashOf(e), 0);
+    const capped = c.cap > 0 && cash > c.cap; if (capped) cash = Number(c.cap);
+    total += cash; any = any || its.length > 0;
+    grid.append(el("span", { class: "n", title: c.name }, el("span", { class: "dot", style: "background:" + colorOf(id) }), c.name),
+      el("span", { class: "v" }, money(spend)),
+      el("span", { class: "v" }, money(cash), capped ? el("span", { class: "tag", style: "margin-left:6px" }, "到上限") : null));
+  }
+  // 卡片刪掉了但舊紀錄還在的，合在一起列。
+  const orphan = items.filter(e => e.card && !cardById(e.card));
+  if (orphan.length) { const cash = orphan.reduce((t, e) => t + cashOf(e), 0); total += cash; any = true;
+    grid.append(el("span", { class: "n" }, "已刪除的卡"), el("span", { class: "v" }, money(orphan.reduce((t, e) => t + (Number(e.amount) || 0), 0))), el("span", { class: "v" }, money(cash))); }
+  grid.append(el("span", { class: "sep" }), el("span", { class: "n tot" }, "合計"), el("span", { class: "tot" }), el("span", { class: "v tot" }, money(total)));
+  const uniBtn = el("button", { type: "button", class: "linkbtn" }, "看 Unicard 任意選建議"); uniBtn.onclick = () => openCards();
+  return el("section", { class: "card" }, head, grid, hasUni ? el("div", null, uniBtn) : null,
+    el("p", { class: "cap" }, any ? "照你們填的回饋比例估算，實際以銀行帳單為準。" : "這個月還沒有記到刷卡的支出。記帳時在「刷哪張卡」選一張，這裡就會開始算。"));
+}
+
+// 「管理信用卡」畫面：列出兩人的卡，自己的可以新增、修改、刪除。
+function openCards() { state.cardEdit = null; renderCardSheet(); $("scrim").hidden = false; $("cardSheet").hidden = false; }
+function closeCards() { $("cardSheet").hidden = true; if ($("sheet").hidden) $("scrim").hidden = true; }
+function cardSummary(c) {
+  const parts = ["一般 " + fmtRate(c.base)];
+  for (const r of c.rules || []) parts.push(r.name + " " + fmtRate(r.rate));
+  if (c.cap) parts.push("每月上限 " + money(c.cap));
+  return parts.join("，");
+}
+// ---- Unicard 任意選建議：照卡主最近 3 個月的消費，排出百大指定特店裡花最多的 8 家。
+// 特店清單與比例取自玉山官網（2026/7/1–12/31 版本）：簡單選 百大 2% ＋ 一般 1%；任意選 自選 8 家 2.5% ＋ 1%；百大加碼每月上限 1,000 點。
+const UNI_SOURCE = "玉山官網 2026/7/1–12/31 版本";
+const UNI_SHOPS = [
+  ["LINE Pay", "LINE Pay、LINEPay、LINE錢包"], ["全支付", "全支付、PX Pay、PXPay"], ["街口支付", "街口"], ["悠遊付", "悠遊付"], ["icash Pay", "icash pay、icashpay"], ["iPASS MONEY", "iPASS MONEY、一卡通MONEY"], ["全盈+PAY", "全盈"], ["玉山Wallet電子支付", "玉山Wallet"], ["支付寶", "支付寶、alipay"],
+  ["momo購物網", "momo"], ["蝦皮購物", "蝦皮、shopee"], ["淘寶網", "淘寶、taobao"], ["Coupang酷澎", "酷澎、coupang"],
+  ["新光三越", "新光三越、SKM"], ["遠東SOGO", "SOGO"], ["遠東百貨", "遠東百貨、遠百"], ["遠東Garden City", "Garden City、大巨蛋"], ["台北101", "台北101、101購物"], ["華泰名品城", "華泰"], ["三井OUTLET", "三井、OUTLET"], ["秀泰生活", "秀泰"], ["LaLaport", "LaLaport、ららぽーと"], ["Big City遠東巨城", "巨城、Big City"], ["昇恆昌", "昇恆昌"], ["統一時代百貨", "統一時代、DREAM PLAZA"], ["環球購物中心", "環球購物、Global Mall"], ["漢神百貨", "漢神"], ["微風百貨", "微風"], ["誠品", "誠品"],
+  ["萬家福／樂家康", "萬家福、樂家康"], ["屈臣氏", "屈臣氏、watsons"], ["康是美", "康是美、cosmed"], ["特力屋", "特力屋"], ["HOLA", "HOLA"], ["hoi好好生活", "hoi好好"], ["UNIQLO", "UNIQLO、優衣庫"], ["NET", "NET服飾"], ["杏一藥局", "杏一"], ["卡多摩", "卡多摩"],
+  ["Uber Eats", "Uber Eats、UberEats"], ["foodpanda", "foodpanda、熊貓"], ["王品瘋Pay", "王品"],
+  ["台灣中油（直營）", "中油"], ["台塑石油", "台塑"], ["55688 台灣大車隊", "55688、台灣大車隊"], ["台鐵", "台鐵"], ["高鐵", "高鐵"], ["Uber", "Uber"],
+  ["中華航空", "華航、中華航空"], ["長榮航空", "長榮航空"], ["日本航空", "日本航空、日航"], ["台灣虎航", "虎航"], ["樂桃航空", "樂桃"], ["酷航", "酷航、scoot"], ["Trip.com", "Trip.com、攜程"], ["Booking.com", "Booking"], ["Hotels.com", "Hotels.com"], ["Expedia", "Expedia"], ["KKday", "KKday"], ["Klook", "Klook"], ["Agoda", "Agoda"], ["雄獅旅遊", "雄獅"], ["可樂旅遊", "可樂旅遊"], ["東南旅遊", "東南旅遊"], ["五福旅遊", "五福"],
+  ["Apple直營店", "Apple Store、Apple直營"], ["小米台灣", "小米"], ["全國電子", "全國電子"], ["燦坤", "燦坤"], ["拓元售票", "拓元、tixcraft"], ["威秀影城", "威秀"], ["國賓影城", "國賓影城"], ["新光影城", "新光影城"], ["錢櫃KTV", "錢櫃"],
+];
+function uniShopOf(e) {
+  const text = [e.note, e.place, e.source, e.cardRule].filter(Boolean).join(" ");
+  const hit = UNI_SHOPS.find(([, words]) => hasWord(text, words));
+  return hit ? hit[0] : null;
+}
+function uniAdvice(owner) {
+  const since = new Date(); since.setDate(since.getDate() - 90);
+  const from = since.getFullYear() + "-" + pad(since.getMonth() + 1) + "-" + pad(since.getDate());
+  const its = state.expenses.filter(e => e.paidBy === owner && (e.date || "") >= from);
+  const days = its.length ? Math.max(30, (Date.now() - new Date(its.reduce((m, e) => e.date < m ? e.date : m, today()) + "T00:00:00")) / 864e5) : 30;
+  const by = new Map();
+  for (const e of its) { const sh = uniShopOf(e); if (!sh) continue; const v = by.get(sh) || { v: 0, n: 0 }; v.v += Number(e.amount) || 0; v.n++; by.set(sh, v); }
+  const top = [...by.entries()].sort((a, b) => b[1].v - a[1].v).slice(0, 8);
+  // 任意選：選的 8 家多 0.5%，但沒選到的百大特店會掉回一般 1%（少 2%）。
+  const all = [...by.values()].reduce((t, x) => t + x.v, 0), chosen = top.reduce((t, [, x]) => t + x.v, 0);
+  const gain = (chosen * 0.005 - (all - chosen) * 0.02) / days * 30;
+  const box = el("div", { class: "advice" }, el("h4", null, "Unicard 任意選建議"));
+  if (!top.length) {
+    box.append(el("p", { class: "hint" }, its.length < 10
+      ? "最近 3 個月的紀錄還太少，再記一陣子就能排出你最常去的百大特店。"
+      : "最近 3 個月的消費裡，還沒有認得的百大特店（例如 LINE Pay、全支付、蝦皮、屈臣氏、Uber Eats）。這樣用「簡單選」就好。"));
+  } else {
+    box.append(el("p", { class: "hint" }, "照" + nameOf(owner).replace(/（我）$/, "") + "最近 3 個月付的錢，花最多的百大特店："));
+    box.append(el("ol", null, ...top.map(([nm, x]) => el("li", null, nm, el("span", null, money(x.v) + "・" + x.n + " 筆")))));
+    box.append(el("p", { class: "hint" }, (top.length < 8 ? "只找到 " + top.length + " 家，剩下的格子可以選你之後可能會用的。" : "") +
+      "簡單選是百大全部 3%（2% 加一般 1%）；任意選是選的 8 家 3.5%，沒選到的百大只剩 1%。" +
+      (gain >= 30 ? "照目前的花費，改任意選每月大約多拿 NT$ " + Math.round(gain) + "。"
+        : gain > 0 ? "照目前的花費，改任意選每月只多大約 NT$ " + Math.round(gain) + "，用簡單選就好，比較省事。"
+        : "照目前的花費，任意選反而比較少（每月約少 NT$ " + Math.round(-gain) + "），建議用簡單選。")));
+    if (its.length < 10) box.append(el("p", { class: "hint" }, "紀錄還不多，建議先當參考，過一陣子再回來看。"));
+  }
+  box.append(el("p", { class: "src" }, "特店與比例：" + UNI_SOURCE + "。百大加碼每月最多 1,000 點，實際以銀行公告為準。"));
+  return box;
+}
+function renderCardSheet() {
+  const f = $("cardForm"); f.replaceChildren();
+  const x = el("button", { type: "button", class: "x", "aria-label": "關閉" }, "×"); x.onclick = closeCards;
+  if (state.cardEdit) return renderCardEdit(f, x);
+  f.append(el("div", { class: "sheet-head" }, el("h3", { id: "cardTitle" }, "信用卡回饋"), x));
+  const ppl = state.members.length ? state.members : [state.me];
+  for (const id of ppl) {
+    const list = el("div", { class: "cardlist" });
+    for (const c of cardsOf(id)) {
+      const kids = [el("span", { class: "nm" }, c.name), el("span", { class: "sub" }, cardSummary(c)), c.autoWords ? el("span", { class: "sub" }, "自動記帳：通知有「" + String(c.autoWords).split(/[,，、;；\n]/).map(w => w.trim()).filter(Boolean).join("、") + "」就算這張") : null];
+      if (id === state.me) list.append(el("button", { type: "button", class: "cardrow", onclick: () => { state.cardEdit = c.id; renderCardSheet(); } }, ...kids));
+      else list.append(el("div", { class: "cardrow" }, ...kids));
+    }
+    if (id === state.me) { const add = el("button", { type: "button", class: "ghost" }, "＋ 新增信用卡"); add.onclick = () => { state.cardEdit = "new"; renderCardSheet(); }; list.append(add); }
+    else if (!cardsOf(id).length) list.append(el("p", { class: "hint" }, "還沒有設定信用卡。"));
+    f.append(el("div", { class: "owner-h" }, el("span", { class: "dot", style: "background:" + colorOf(id) }), nameOf(id)), list);
+    if (cardsOf(id).some(c => /unicard/i.test(c.name))) f.append(uniAdvice(id));
+  }
+  f.append(el("p", { class: "hint" }, "每個人只能改自己的卡，對方的卡只會列出來。回饋照填的比例估算，實際以銀行帳單為準。"));
+}
+function pctInput(value, label) {
+  const i = el("input", { inputmode: "decimal", autocomplete: "off", placeholder: "0", "aria-label": label }); i.value = value == null || value === "" ? "" : String(value);
+  return [el("div", { class: "pct" }, i, el("span", null, "%")), i];
+}
+function renderCardEdit(f, x) {
+  const c = state.cardEdit === "new" ? { name: "", base: "", cap: "", rules: [], autoWords: "" } : cardById(state.cardEdit);
+  if (!c) { state.cardEdit = null; return renderCardSheet(); }
+  const back = el("button", { type: "button", class: "linkbtn" }, "‹ 返回"); back.onclick = () => { state.cardEdit = null; renderCardSheet(); };
+  f.append(el("div", { class: "sheet-head" }, el("h3", { id: "cardTitle" }, state.cardEdit === "new" ? "新增信用卡" : "修改信用卡"), x), el("div", null, back));
+  const name = el("input", { class: "txt", id: "cName", maxlength: "20", placeholder: "例如：Unicard" }); name.value = c.name || "";
+  const [baseBox, base] = pctInput(c.base, "一般消費回饋");
+  const cap = el("input", { class: "txt", id: "cCap", inputmode: "numeric", autocomplete: "off", placeholder: "沒有上限就空著" }); cap.value = c.cap ? String(c.cap) : "";
+  const auto = el("input", { class: "txt", id: "cAuto", maxlength: "80", placeholder: "例如：LINE錢包、玉山" }); auto.value = c.autoWords || "";
+  const rulesBox = el("div", { class: "rulebox" });
+  const rules = (c.rules || []).map(r => ({ ...r }));
+  const drawRules = () => {
+    rulesBox.replaceChildren();
+    rules.forEach((r, i) => {
+      const nm = el("input", { class: "txt", maxlength: "20", placeholder: "例如：LINE Pay", "aria-label": "加碼名稱" }); nm.value = r.name || "";
+      nm.oninput = () => r.name = nm.value;
+      const [box, rate] = pctInput(r.rate, "加碼回饋"); rate.oninput = () => r.rate = rate.value;
+      const del = el("button", { type: "button", class: "x", "aria-label": "刪除這條" }, "×"); del.onclick = () => { rules.splice(i, 1); drawRules(); };
+      const words = el("input", { class: "txt", maxlength: "80", placeholder: "認得的字，空著就用名稱，例如：LINE Pay、LINE錢包", "aria-label": "關鍵字" }); words.value = r.words || "";
+      words.oninput = () => r.words = words.value;
+      rulesBox.append(el("div", { class: "rule" }, el("div", { class: "rulerow" }, nm, box, del), words));
+    });
+    const add = el("button", { type: "button", class: "ghost" }, "＋ 加一條加碼"); add.onclick = () => { rules.push({ name: "", rate: "", words: "" }); drawRules(); };
+    rulesBox.append(add);
+  };
+  drawRules();
+  const err = el("p", { class: "err", hidden: "" });
+  const saveBtn = el("button", { type: "submit", class: "primary" }, "儲存");
+  const delBtn = el("button", { type: "button", class: "ghost-danger" }, "刪除"); delBtn.hidden = state.cardEdit === "new";
+  delBtn.onclick = async () => {
+    if (!delBtn.classList.contains("armed")) { delBtn.classList.add("armed"); delBtn.textContent = "再按一次確認刪除"; return; }
+    try { await state.db.doc("cards/" + c.id).delete(); toast("已刪除這張卡"); state.cardEdit = null; renderCardSheet(); } catch (e) { err.textContent = "沒有刪除成功，請再試一次。"; err.hidden = false; }
+  };
+  f.append(
+    el("div", { class: "field" }, el("label", { for: "cName" }, "卡片名稱"), name),
+    el("div", { class: "field" }, el("span", { class: "lbl" }, "一般消費回饋"), baseBox),
+    el("div", { class: "field" }, el("span", { class: "lbl" }, "加碼"), rulesBox, el("p", { class: "hint" }, "品項、地點或自動記帳的通知裡出現這些字，就用加碼的比例。記帳時也可以自己點選。")),
+    el("div", { class: "field" }, el("label", { for: "cCap" }, "每月回饋上限 NT$ ", el("span", { class: "opt" }, "（選填）")), cap),
+    el("div", { class: "field" }, el("label", { for: "cAuto" }, "自動記帳用這張卡 ", el("span", { class: "opt" }, "（選填）")), auto,
+      el("p", { class: "hint" }, "付款通知裡出現這些字，就自動記成刷這張卡。例如 LINE Pay 綁這張卡就填 LINE錢包。")),
+    err, el("div", { class: "actions" }, delBtn, saveBtn));
+  f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const num0 = (v) => { const t = String(v == null ? "" : v).trim(); if (!t) return 0; const n = Number(t.replace(/[%,\s]/g, "")); return n; };
+    const body = { owner: state.me, name: name.value.trim(), base: num0(base.value), cap: num0(cap.value) || null, autoWords: auto.value.trim(),
+      rules: rules.filter(r => String(r.name || "").trim()).map(r => ({ name: String(r.name).trim(), rate: num0(r.rate), words: String(r.words || "").trim() })), createdAt: c.createdAt || Date.now() };
+    const bad = !body.name ? "請填卡片名稱。" : [body.base, ...body.rules.map(r => r.rate)].some(v => !(v >= 0 && v <= 100)) ? "回饋比例要是 0 到 100 之間的數字。" : body.cap !== null && !(body.cap > 0) ? "每月上限要是大於 0 的數字，沒有上限就空著。" : "";
+    if (bad) { err.textContent = bad; err.hidden = false; return; }
+    saveBtn.disabled = true;
+    try {
+      if (state.cardEdit === "new") await state.db.collection("cards").add(body); else await state.db.doc("cards/" + c.id).set(body);
+      toast("已儲存"); state.cardEdit = null; renderCardSheet();
+    } catch (e) { err.textContent = "沒有存成功，請再試一次。"; err.hidden = false; saveBtn.disabled = false; }
+  };
+}
+
+async function loadProfiles() {
+  if (!state.user || !state.members.length) return;
+  try { state.profiles = await state.user.profiles(state.members); } catch (e) {}
+}
+
+async function start() {
+  const use = (n) => (window.claude && window.claude.use) ? window.claude.use(n) : Promise.resolve(null);
+  const [db, user] = await Promise.all([use("db"), use("user")]);
+  state.db = db; state.user = user;
+  if (!db || !user) {
+    $("balance").hidden = true;
+    $("list").replaceChildren(el("div", { class: "empty" }, el("div", { class: "big" }, "需要登入才能使用帳本"), el("p", null, "請用 Google 帳號登入後重新打開這個網頁，兩人的紀錄會存在同一本帳本裡。")));
+    return;
+  }
+  state.me = await user.id();
+  const w = await user.can("data.write");
+  state.canWrite = w !== false && !!state.me;
+  if (!state.canWrite) notice("<strong>目前只能檢視。</strong>請帳本擁有者在分享選單中把你設為「編輯者」，就能一起記帳。");
+  $("fab").disabled = !state.canWrite;
+
+  // Register this viewer as a ledger member the first time they open it.
+  if (state.canWrite) {
+    try {
+      const ref = db.doc("members/" + state.me);
+      const snap = await ref.get();
+      if (!snap.exists) await ref.set({ joinedAt: Date.now() });
+    } catch (e) { if (e && e.code === "invalid_argument") { state.canWrite = false; $("fab").disabled = true; } }
+  }
+
+  db.collection("members").orderBy("joinedAt").onSnapshot(async (snap) => {
+    state.members = snap.docs.map(d => d.id).slice(0, 2);
+    state.nicks = {}; for (const d of snap.docs) { const n = String(d.data().nickname || "").trim(); if (n) state.nicks[d.id] = n; }
+    if (state.me && !state.members.includes(state.me) && state.members.length < 2) state.members.push(state.me);
+    await loadProfiles();
+    renderWho(); render();
+  });
+  db.collection("expenses").orderBy("date", "desc").limit(1000).onSnapshot((snap) => {
+    state.expenses = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    render();
+  }, () => notice("帳本暫時連不上，請重新整理頁面。"));
+  db.collection("incomes").orderBy("date", "desc").limit(1000).onSnapshot((snap) => {
+    state.incomes = snap.docs.map(d => ({ id: d.id, ...d.data(), kind: "income" }));
+    render();
+  }, () => {});
+  db.collection("cards").orderBy("createdAt").limit(200).onSnapshot((snap) => {
+    state.cards = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (!$("cardSheet").hidden) renderCardSheet();
+    if (!$("sheet").hidden) renderCardField();
+    render();
+  });
+  db.collection("categories").orderBy("createdAt").limit(200).onSnapshot((snap) => {
+    state.customCats = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (!$("sheet").hidden) renderCats(state.formKind, picked("cat"));
+    render();
+  }, () => {});
+  db.collection("settlements").orderBy("createdAt", "desc").limit(1000).onSnapshot((snap) => {
+    state.settlements = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    render();
+  });
+  initInbox(use);
+}
+
+function shiftMonth(n) { const [y, m] = state.month.split("-").map(Number); state.month = monthKey(new Date(y, m - 1 + n, 1)); state.slide = n > 0 ? "r" : "l"; render(); }
+$("prev").onclick = () => shiftMonth(-1);
+$("next").onclick = () => shiftMonth(1);
+function setView(v) { state.view = v; try { localStorage.setItem("ledger.view", v); } catch (e) {} render(); }
+$("tabList").onclick = () => setView("list");
+$("tabStats").onclick = () => setView("stats");
+$("fab").onclick = () => openSheet(null);
+$("close").onclick = closeSheet;
+// 從主畫面跑「記一筆」捷徑（Apple 地圖找附近店家 → Notion 待記帳 → 打開帳本）回來時，重新讀取並自動打開表單。
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !inbox.mcp) return;
+  if (!$("sheet").hidden && !$("amount").value && !$("note").value) closeSheet();
+  if (inbox.perm === "granted" || inbox.status !== "idle") loadInbox().then(() => {
+    // Notion 剛寫入的紀錄偶爾要幾秒才查得到，沒抓到就再試一次。
+    if ($("sheet").hidden) setTimeout(loadInbox, 3000);
+  });
+});
+// 擋掉 iPhone 上的雙指縮放。
+for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener("touchmove", (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+$("scrim").onclick = () => { closeSheet(); closeCards(); };
+$("payers").addEventListener("change", () => { state.formCard = lastCard(picked("payer")); state.ruleTouched = false; renderCardField(); });
+$("cardChips").addEventListener("change", () => { state.formCard = picked("card") || ""; state.ruleTouched = false; renderCardField(); });
+$("ruleChips").addEventListener("change", () => { state.ruleTouched = true; state.formRule = Number(picked("rule")); cardHint(); });
+$("note").addEventListener("input", () => { if (!state.ruleTouched && state.formCard) renderCardField(); });
+$("amount").addEventListener("input", () => { if (state.formCard) cardHint(); });
+$("form").addEventListener("submit", save);
+$("del").onclick = remove;
+$("splits").addEventListener("change", updateSplitHint);
+$("kind").addEventListener("click", (e) => { const b = e.target.closest("button[data-kind]"); if (b && b.dataset.kind !== state.formKind) setKind(b.dataset.kind); });
+$("amount").addEventListener("input", () => { if (picked("split") === "custom" && $("share-0").value !== "") fillOther(0); });
+document.addEventListener("focusin", (e) => { if (e.target.classList && e.target.classList.contains("calcin")) openKeypad(e.target); else if (!$("keypad").hidden) closeKeypad(); });
+document.addEventListener("input", (e) => { if (e.target === state.kpTarget) showCalc(e.target); });
+$("keypad").addEventListener("pointerdown", (e) => e.preventDefault());
+$("keypad").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) pressKey(b.dataset.k); });
+// Tapping anything else in the sheet closes the keypad — on click, after that control has handled the tap.
+$("sheet").addEventListener("click", (e) => {
+  if ($("keypad").hidden || e.target.closest(".calcin")) return;
+  const f = document.activeElement; if (f && f.classList.contains("calcin")) f.blur();
+  closeKeypad();
+});
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("cardSheet").hidden) closeCards(); else if (!$("sheet").hidden) closeSheet(); });
+renderMonth();
+$("list").hidden = state.view !== "list";
+$("monthBar").hidden = state.view !== "stats";
+$("tabList").setAttribute("aria-selected", String(state.view === "list"));
+$("tabStats").setAttribute("aria-selected", String(state.view === "stats"));
+start();
+</script>
+<script>
+// 附近店家：用手機定位，查 OpenStreetMap 上附近有名字的店（免費、不用金鑰），點一下填進品項和地點。
+(function () {
+  const btn = document.getElementById("nearBtn"), box = document.getElementById("nearList");
+  if (!btn || !box) return;
+  const SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+  const AMENITY = "restaurant|cafe|fast_food|bar|pub|food_court|ice_cream|pharmacy|fuel|cinema|marketplace|parking|bicycle_rental|clinic|dentist|hospital";
+  const TAG_CAT = (t) => {
+    const a = t.amenity, s = t.shop;
+    if (a === "cafe" || s === "beverages" || s === "tea" || s === "coffee") return "drink";
+    if (/^(restaurant|fast_food|food_court|ice_cream|bar|pub)$/.test(a || "") || /^(bakery|pastry|deli|confectionery)$/.test(s || "")) return "food";
+    if (/^(convenience|supermarket|chemist|household|hardware)$/.test(s || "") || a === "pharmacy") return "grocery";
+    if (a === "fuel" || a === "parking" || a === "bicycle_rental") return "transport";
+    if (a === "cinema") return "fun";
+    if (t.tourism === "hotel") return "travel";
+    if (s) return "shopping";
+    return "";
+  };
+  const dist = (a, b, c, d) => { const R = 6371000, r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r * Math.cos((a + c) / 2 * r); return Math.round(Math.sqrt(x * x + y * y) * R); };
+  const nameOf = (t) => t["name:zh-Hant"] || t["name:zh_Hant"] || t["name:zh-TW"] || t.name || t["name:zh"];
+
+  function where() {
+    return new Promise((res, rej) => navigator.geolocation
+      ? navigator.geolocation.getCurrentPosition(p => res(p.coords), rej, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 })
+      : rej({ code: 0 }));
+  }
+  async function query(lat, lon, r) {
+    const q = `[out:json][timeout:12];(nwr(around:${r},${lat},${lon})["name"]["shop"];nwr(around:${r},${lat},${lon})["name"]["amenity"~"^(${AMENITY})$"];nwr(around:${r},${lat},${lon})["name"]["tourism"~"^(hotel|museum|attraction|zoo|theme_park)$"];nwr(around:${r},${lat},${lon})["name"]["leisure"~"^(fitness_centre|sports_centre|water_park)$"];);out center 80;`;
+    let last;
+    for (const url of SERVERS) {
+      try {
+        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return (await res.json()).elements || [];
+      } catch (e) { last = e; }
+    }
+    throw last;
+  }
+  function msg(t) { box.replaceChildren(el("p", { class: "muted near-msg" }, t)); box.hidden = false; }
+
+  function pick(p) {
+    const note = $("note");
+    const fresh = !note.value.trim();
+    if (fresh) note.value = p.name;
+    $("place").value = p.name;
+    if (fresh && state.formKind !== "income") {
+      const g = guessCat(p.name), cat = g !== "other" ? g : (p.cat || "other");
+      renderCats("expense", cat);
+    }
+    note.dispatchEvent(new Event("input", { bubbles: true }));
+    box.hidden = true;
+    toast("已填入 " + p.name);
+  }
+
+  btn.onclick = async () => {
+    btn.disabled = true; msg("正在定位…");
+    try {
+      const c = await where();
+      msg("正在找附近店家…");
+      let els = await query(c.latitude, c.longitude, 120);
+      if (els.length < 4) els = await query(c.latitude, c.longitude, 350);
+      const seen = new Set(), list = [];
+      for (const e of els) {
+        const t = e.tags || {}, n = nameOf(t); if (!n) continue;
+        const la = e.lat != null ? e.lat : e.center && e.center.lat, lo = e.lon != null ? e.lon : e.center && e.center.lon;
+        if (la == null) continue;
+        const d = dist(c.latitude, c.longitude, la, lo);
+        const key = n + "|" + Math.round(d / 30);
+        if (seen.has(key)) continue; seen.add(key);
+        list.push({ name: n + (t["branch"] ? " " + t["branch"] : ""), d, cat: TAG_CAT(t) });
+      }
+      list.sort((a, b) => a.d - b.d);
+      if (!list.length) { msg("附近 350 公尺內沒找到有登記的店家，請直接輸入。"); return; }
+      box.replaceChildren(el("div", { class: "near-head" }, el("span", null, "附近店家（點一下填入）"),
+        Object.assign(el("button", { type: "button", class: "linkbtn" }, "收起"), { onclick: () => { box.hidden = true; } })),
+        ...list.slice(0, 12).map(p => Object.assign(el("button", { type: "button", class: "near-item" }, el("span", null, p.name), el("span", { class: "near-d" }, p.d < 1000 ? p.d + " m" : (p.d / 1000).toFixed(1) + " km")), { onclick: () => pick(p) })));
+      box.hidden = false;
+    } catch (e) {
+      msg(e && e.code === 1 ? "沒有定位權限。請到 iPhone「設定 > 隱私權與安全性 > 定位服務 > Safari 網站」改成「使用 App 期間」，再按一次。"
+        : e && (e.code === 2 || e.code === 3) ? "暫時抓不到位置，請到室外或稍後再試。"
+        : "暫時查不到附近店家，請稍後再試或直接輸入。");
+    } finally { btn.disabled = false; }
+  };
+  // 每次打開表單時收起上次的清單。
+  const orig = window.openSheet;
+  if (typeof orig === "function") window.openSheet = function () { box.hidden = true; return orig.apply(this, arguments); };
+})();
+
+</script>
+<div class="host-foot" id="hostFoot" hidden><span id="hostWho"></span> · <button type="button" class="linkbtn" id="hostOutBtn">登出</button></div>
+<script>
+(function () {
+  const f = document.getElementById("hostFoot");
+  const t = setInterval(() => { if (!window.hostSignOut) return; clearInterval(t); document.getElementById("hostWho").textContent = window.hostEmail; f.hidden = false; }, 500);
+  document.getElementById("hostOutBtn").onclick = () => window.hostSignOut && window.hostSignOut();
+})();
+</script>
+</body>
+</html>
