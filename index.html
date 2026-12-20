@@ -1995,7 +1995,7 @@ start();
 (function () {
   const btn = document.getElementById("nearBtn"), box = document.getElementById("nearList");
   if (!btn || !box) return;
-  const SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+  const SERVERS = ["https://overpass-api.de/api/interpreter"];
   const AMENITY = "restaurant|cafe|fast_food|bar|pub|food_court|ice_cream|pharmacy|fuel|cinema|marketplace|parking|bicycle_rental|clinic|dentist|hospital";
   const TAG_CAT = (t) => {
     const a = t.amenity, s = t.shop;
@@ -2021,12 +2021,29 @@ start();
     let last;
     for (const url of SERVERS) {
       try {
-        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 9000);
+        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal }).finally(() => clearTimeout(timer));
         if (!res.ok) throw new Error("HTTP " + res.status);
         return (await res.json()).elements || [];
       } catch (e) { last = e; }
     }
     throw last;
+  }
+  // 第二個來源：Komoot 的 Photon（一樣是 OpenStreetMap 資料，不同伺服器），和 Overpass 同時查，結果合併。
+  async function photon(lat, lon, r) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 9000);
+    try {
+      const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&limit=50&radius=${(r / 1000).toFixed(2)}`, { signal: ctl.signal });
+      if (!res.ok) throw new Error("Photon HTTP " + res.status);
+      const j = await res.json();
+      return (j.features || []).filter(f => f.properties && f.properties.name && /^(shop|amenity|tourism|leisure)$/.test(f.properties.osm_key))
+        .map(f => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], tags: { name: f.properties.name, [f.properties.osm_key]: f.properties.osm_value } }));
+    } finally { clearTimeout(timer); }
+  }
+  async function both(lat, lon, r) {
+    const [a, b] = await Promise.allSettled([query(lat, lon, r), photon(lat, lon, r)]);
+    if (a.status === "rejected" && b.status === "rejected") throw new Error("Overpass：" + (a.reason && (a.reason.message || a.reason.name)) + "；Photon：" + (b.reason && (b.reason.message || b.reason.name)));
+    return [...(a.value || []), ...(b.value || [])];
   }
   function msg(t) { box.replaceChildren(el("p", { class: "muted near-msg" }, t)); box.hidden = false; }
 
@@ -2049,8 +2066,11 @@ start();
     try {
       const c = await where();
       msg("正在找附近店家…");
-      let els = await query(c.latitude, c.longitude, 120);
-      if (els.length < 4) els = await query(c.latitude, c.longitude, 350);
+      // 定位誤差大（電腦常常是幾百公尺）就直接查大一點的範圍。
+      const acc = c.accuracy || 50;
+      let r = Math.min(1500, Math.max(150, Math.round(acc * 1.5)));
+      let els = await both(c.latitude, c.longitude, r);
+      while (els.length < 4 && r < 1500) { r = Math.min(1500, r * 3); els = await both(c.latitude, c.longitude, r); }
       const seen = new Set(), list = [];
       for (const e of els) {
         const t = e.tags || {}, n = nameOf(t); if (!n) continue;
@@ -2062,15 +2082,15 @@ start();
         list.push({ name: n + (t["branch"] ? " " + t["branch"] : ""), d, cat: TAG_CAT(t) });
       }
       list.sort((a, b) => a.d - b.d);
-      if (!list.length) { msg("附近 350 公尺內沒找到有登記的店家，請直接輸入。"); return; }
-      box.replaceChildren(el("div", { class: "near-head" }, el("span", null, "附近店家（點一下填入）"),
+      if (!list.length) { msg("附近 " + r + " 公尺內沒找到有登記的店家（定位誤差約 " + Math.round(acc) + " 公尺），請直接輸入。"); return; }
+      box.replaceChildren(el("div", { class: "near-head" }, el("span", null, "附近店家（點一下填入，定位誤差約 " + Math.round(acc) + " m）"),
         Object.assign(el("button", { type: "button", class: "linkbtn" }, "收起"), { onclick: () => { box.hidden = true; } })),
         ...list.slice(0, 12).map(p => Object.assign(el("button", { type: "button", class: "near-item" }, el("span", null, p.name), el("span", { class: "near-d" }, p.d < 1000 ? p.d + " m" : (p.d / 1000).toFixed(1) + " km")), { onclick: () => pick(p) })));
       box.hidden = false;
     } catch (e) {
       msg(e && e.code === 1 ? "沒有定位權限。請到 iPhone「設定 > 隱私權與安全性 > 定位服務 > Safari 網站」改成「使用 App 期間」，再按一次。"
         : e && (e.code === 2 || e.code === 3) ? "暫時抓不到位置，請到室外或稍後再試。"
-        : "暫時查不到附近店家，請稍後再試或直接輸入。");
+        : "暫時查不到附近店家，請稍後再試或直接輸入。（" + ((e && (e.message || e.name)) || "未知錯誤") + "）");
     } finally { btn.disabled = false; }
   };
   // 每次打開表單時收起上次的清單。
