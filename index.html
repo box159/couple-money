@@ -338,6 +338,123 @@ input[type="date"].txt::-webkit-date-and-time-value { text-align: left; margin: 
 .people.p4 { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px 12px; font-size: 13px; }
 .bar .fill.inc { background: var(--inc); }
 @media (prefers-reduced-motion: no-preference) { .sheet:not([hidden]) { animation: up .22s ease-out; } @keyframes up { from { transform: translateY(24px); opacity: .6; } } }
+
+/* 不用滑動的版面（v40）：整頁固定在螢幕高度，上面是結算摘要，下面是分頁列；
+   只有「點日期後看當天的帳」那一塊自己可以上下滑，統計分頁一次顯示一頁。 */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { margin: 0; padding-block: 0; }
+.wrap { height: 100%; height: 100dvh; gap: 8px; padding-top: max(8px, env(safe-area-inset-top, 0px)); }
+header.top { flex: none; align-items: center; flex-wrap: nowrap; min-width: 0; }
+h1 { font-size: 20px; white-space: nowrap; }
+.who { flex-wrap: nowrap; overflow: hidden; min-width: 0; justify-content: flex-end; }
+.chip-person { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 11em; }
+.balstrip { flex: none; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; min-height: 44px; }
+.balstrip[hidden] { display: none; }
+.balstrip .bs-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; font-size: 14px; }
+.balstrip .bs-arrow { color: var(--muted); font-size: 13px; }
+.balstrip .bs-amt { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-weight: 500; font-size: 17px; white-space: nowrap; }
+.balstrip .bs-go { color: var(--accent); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.inbox { flex: none; max-height: 40vh; overflow-y: auto; }
+.notice { flex: none; padding: 6px 10px; }
+.month { flex: none; padding: 2px 4px; grid-template-columns: 40px 1fr 40px; }
+.month .mid { display: flex; align-items: baseline; justify-content: center; gap: 4px 10px; flex-wrap: wrap; }
+.month .label { font-size: 16px; }
+.month .total { font-size: 19px; }
+.month .sub { display: none; }
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#list { flex: 1; min-height: 0; gap: 8px; }
+.stats { flex: 1; min-height: 0; gap: 8px; }
+.stats[hidden] { display: none; }
+/* 統計：上面一排切換，下面一次一頁；頁面內容放不下時（很小的手機）才在框內滑。 */
+.seg.spages { flex: none; display: grid; grid-template-columns: repeat(6, 1fr); width: 100%; border-radius: 12px; padding: 3px; }
+.seg.spages button { justify-content: center; max-width: none; border-radius: 9px; padding: 6px 2px; font-size: 14px; }
+.spage { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
+.spage > * { flex: none; }
+.spage .card { padding: 12px 14px; gap: 10px; }
+.spage .flow { gap: 3px 0; font-size: 14px; }
+.spage .flow .bal { padding-top: 5px; }
+.flow > .bal { align-self: stretch; display: flex; align-items: center; }
+.flow > .v.bal { justify-content: flex-end; }
+.spage .flow .v.bal { font-size: 18px; }
+.spage .people { gap: 5px 14px; }
+.spage .card h2 { font-size: 14px; }
+.spage .cols { height: auto; flex: 1; min-height: 140px; max-height: 260px; }
+.spage .card:has(.cols) { flex: 1; max-height: 340px; }
+.spage .pie { gap: 12px; }
+.spage .pie > svg { width: 140px; height: 140px; }
+.spage .legend { gap: 4px; }
+@media (min-width: 400px) and (max-height: 760px) {
+  .spage .pie { flex-direction: row; align-items: center; }
+  .spage .pie > svg { width: 130px; height: 130px; }
+  .spage .legend .li > .ico { display: none; }
+  .spage .legend .li { grid-template-columns: 10px minmax(0, 1fr) auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spage.from-r { animation: calr .2s ease-out; }
+  .spage.from-l { animation: call .2s ease-out; }
+}
+/* 明細：月曆縮小，選到的那天的帳在下面自己滑。 */
+.calbox { flex: none; padding: 6px 6px 4px; }
+.calhead { padding: 0 0 4px; }
+.calhead .mid { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 8px; }
+.calhead .label { font-size: 15px; }
+.calhead .total { font-size: 19px; }
+.calhead .sub { flex-basis: 100%; font-size: 11px; display: flex; justify-content: center; align-items: center; gap: 4px; line-height: 1.4; }
+.calhead .sublegend { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; }
+.calhead .sublegend .smark { width: 12px; height: 12px; }
+.cal .wd { padding: 0 0 2px; font-size: 11px; }
+.cal .cell { min-height: 0; padding: 2px 0 1px; gap: 0; }
+.cal .dnum { width: 24px; height: 24px; line-height: 24px; font-size: 14px; }
+.cal .dsum, .cal .dinc { font-size: 10px; min-height: 1.15em; line-height: 1.15; }
+@media (min-height: 760px) { .cal .cell { padding: 4px 0 3px; } .cal .dnum { width: 26px; height: 26px; line-height: 26px; font-size: 15px; } }
+.day { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; gap: 6px; padding-bottom: 8px; }
+.day > h2 { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 2px 4px 4px; }
+.day .rows { flex: none; }
+.row { padding: 9px 12px; gap: 10px; grid-template-columns: 36px minmax(0, 1fr) auto; }
+.row .cat { width: 36px; height: 36px; }
+/* 下方分頁列：明細｜＋ 記一筆｜統計 */
+nav.tabs { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; border-radius: 16px; padding: 5px; margin-bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
+nav.tabs button[role="tab"] { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 4px; font-size: 12px; }
+nav.tabs button[role="tab"] .ico { width: 22px; height: 22px; }
+nav.tabs .fab { position: static; padding: 12px 20px; box-shadow: none; font-size: 16px; font-weight: 700; white-space: nowrap; background: var(--accent); color: var(--accent-ink); border-radius: 999px; }
+.toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); }
+/* 結算畫面（從結算摘要點開） */
+.sheet-in { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+#balSheet .balance { border: 0; padding: 0; background: transparent; }
+/* 記一筆表單排緊一點，鍵盤收起來時整張表單不用滑。 */
+.sheet { padding-top: 12px; }
+.sheet form { gap: 9px; }
+.sheet .field { gap: 4px; }
+.sheet .seg.kind button { padding: 6px 12px; }
+.amount-in input { font-size: 30px; }
+.sheet .txt { padding: 8px 12px; }
+.sheet input[type="date"].txt { height: 40px; }
+.sheet .chips { gap: 6px; }
+.sheet .chips label { padding: 4px 10px; }
+.sheet .primary { padding: 12px; }
+.sheet .x { height: 34px; width: 34px; flex: none; }
+.sheet-head { gap: 10px; }
+.sheet-head h3 { flex: 1; min-width: 0; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-head .seg.kind { width: 128px; flex: none; }
+.sheet-head .seg.kind button { padding: 4px 8px; font-size: 14px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.amtfield .amount-in { padding-bottom: 2px; }
+/* 品項、地點：標籤放左邊 */
+.field.inl { display: grid; grid-template-columns: 4.2em minmax(0, 1fr); align-items: start; column-gap: 6px; }
+.field.inl > label { line-height: 40px; font-size: 13px; }
+.field.inl > :not(label) { grid-column: 2; }
+/* 類別：小方格排列，一行 5～6 個 */
+.chips.catgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 5px; }
+.chips.catgrid label { flex-direction: column; justify-content: center; gap: 0; padding: 3px 2px; border-radius: 10px; font-size: 12.5px; min-width: 0; text-align: center; line-height: 1.2; }
+.chips.catgrid label .ico { width: 18px; height: 18px; }
+.chips.catgrid .chip-add { border-radius: 10px; padding: 3px 2px; font-size: 12.5px; }
+.sheet { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
+/* 日期、誰付的：各一行，標籤放左邊 */
+.sheet .two { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+.sheet .two > .field { display: grid; grid-template-columns: 4.2em minmax(0, 1fr); align-items: center; column-gap: 6px; }
+.sheet .two > .field > label, .sheet .two > .field > .lbl { font-size: 13px; }
+.sheet .two .chips { flex-wrap: nowrap; }
+.sheet .two .chips label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 自架版：登入／匯入畫面、附近店家清單、登出列。 */
 [hidden] { display: none !important; }
 .host-gate { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: grid; place-items: center; padding: 24px; }
@@ -355,6 +472,7 @@ input[type="date"].txt::-webkit-date-and-time-value { text-align: left; margin: 
 .near-d { color: var(--muted); font-family: var(--f-num); font-size: 13px; flex: none; }
 .near-msg { padding: 10px 12px; margin: 0; }
 .host-foot { text-align: center; padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 96px); color: var(--muted); font-size: 13px; }
+#acctSlot .host-foot { padding: 12px 0 0; border-top: 1px solid var(--line); }
 
 </style>
 </head>
@@ -366,10 +484,7 @@ input[type="date"].txt::-webkit-date-and-time-value { text-align: left; margin: 
     <div class="who" id="who"></div>
   </header>
 
-  <section class="balance" id="balance" aria-label="結算">
-    <div class="lbl">目前結算</div>
-    <div class="line"><div class="who-owes">載入中…</div></div>
-  </section>
+  <button type="button" class="balstrip" id="balStrip" aria-haspopup="dialog" aria-controls="balSheet">載入中…</button>
 
   <section class="inbox" id="inbox" aria-label="自動記帳" hidden></section>
 
@@ -383,54 +498,69 @@ input[type="date"].txt::-webkit-date-and-time-value { text-align: left; margin: 
     <button type="button" id="next" aria-label="下個月">›</button>
   </section>
 
-  <div class="tabs" role="tablist" aria-label="檢視">
-    <button type="button" role="tab" id="tabList" aria-selected="true">明細</button>
-    <button type="button" role="tab" id="tabStats" aria-selected="false">統計</button>
-  </div>
-
   <div class="notice" id="notice" hidden></div>
-  <div class="stats" id="stats" hidden></div>
-  <div id="list">
-    <div class="empty">
-      <div class="big">正在打開帳本…</div>
-      <p>載入完成後，這裡會依日期列出你們兩人記下的每一筆支出。</p>
+  <main class="view">
+    <div class="stats" id="stats" hidden></div>
+    <div id="list">
+      <div class="empty">
+        <div class="big">正在打開帳本…</div>
+        <p>載入完成後，這裡會依日期列出你們兩人記下的每一筆支出。</p>
+      </div>
     </div>
-  </div>
+  </main>
+
+  <nav class="tabs" role="tablist" aria-label="檢視">
+    <button type="button" role="tab" id="tabList" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>明細</button>
+    <button type="button" class="fab" id="fab" disabled>＋ 記一筆</button>
+    <button type="button" role="tab" id="tabStats" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6M3 20h18"/></svg>統計</button>
+  </nav>
 </div>
 
-<button type="button" class="fab" id="fab" disabled>＋ 記一筆</button>
+<div class="sheet" id="balSheet" hidden role="dialog" aria-modal="true" aria-labelledby="balTitle">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <h3 id="balTitle">結算</h3>
+      <button type="button" class="x" id="balClose" aria-label="關閉">×</button>
+    </div>
+    <section class="balance" id="balance" aria-label="結算">
+      <div class="lbl">目前結算</div>
+      <div class="line"><div class="who-owes">載入中…</div></div>
+    </section>
+    <div id="acctSlot"></div>
+  </div>
+</div>
 
 <div class="scrim" id="scrim" hidden></div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <form id="form" novalidate>
     <div class="sheet-head">
       <h3 id="sheetTitle">記一筆</h3>
+      <div class="seg kind" id="kind" role="group" aria-label="支出或收入">
+        <button type="button" data-kind="expense" aria-pressed="true">支出</button>
+        <button type="button" data-kind="income" aria-pressed="false">收入</button>
+      </div>
       <button type="button" class="x" id="close" aria-label="關閉">×</button>
     </div>
-    <div class="seg kind" id="kind" role="group" aria-label="支出或收入">
-      <button type="button" data-kind="expense" aria-pressed="true">支出</button>
-      <button type="button" data-kind="income" aria-pressed="false">收入</button>
-    </div>
-    <div class="field">
-      <label for="amount">金額</label>
+    <div class="field amtfield">
+      <label for="amount" class="sr">金額</label>
       <div class="amount-in"><span>NT$</span><input id="amount" class="calcin" inputmode="none" autocomplete="off" placeholder="0"></div>
     </div>
-    <div class="field">
+    <div class="field inl">
       <label for="note" id="noteLbl">品項</label>
       <input class="txt" id="note" maxlength="60" placeholder="例如：全聯、晚餐火鍋、捷運">
     </div>
-    <div class="field" id="placeField">
-      <label for="place">地點 <span class="opt">（選填）</span></label>
+    <div class="field inl" id="placeField">
+      <label for="place">地點</label>
       <div class="placein">
-        <input class="txt" id="place" maxlength="40" list="placeList" autocomplete="off" placeholder="例如：台北車站、公司附近、東京">
+        <input class="txt" id="place" maxlength="40" list="placeList" autocomplete="off" placeholder="選填，例如：台北車站">
         <button type="button" class="ghost" id="nearBtn">附近店家</button>
       </div>
       <datalist id="placeList"></datalist>
       <div class="near" id="nearList" hidden></div>
     </div>
     <div class="field">
-      <span class="lbl">類別</span>
-      <div class="chips" id="cats"></div>
+      <span class="lbl sr">類別</span>
+      <div class="chips catgrid" id="cats" aria-label="類別" role="radiogroup"></div>
       <div class="catadd" id="catAdd" hidden></div>
     </div>
     <div class="two">
@@ -590,6 +720,20 @@ input[type="date"].txt::-webkit-date-and-time-value { text-align: left; margin: 
 
   window.claude = {
     use(name) {
+      // Notion「待記帳」改走 Cloudflare Worker 轉接（window.NOTION_PROXY），沒設定就當作沒有 Notion。
+      if (name === "mcp" || name === "permissions") {
+        if (!window.NOTION_PROXY || !ready) return Promise.resolve(null);
+        return ready.then((r) => !r ? null : name === "permissions" ? { state: async () => "granted" } : {
+          async callTool() {
+            const u = firebase.auth().currentUser;
+            if (!u) throw { code: "not_signed_in" };
+            const res = await fetch(window.NOTION_PROXY.replace(/\/$/, "") + "/rows", { headers: { Authorization: "Bearer " + await u.getIdToken() } });
+            const j = await res.json().catch(() => ({}));
+            if (!res.ok) { console.warn("Notion 轉接失敗", res.status, j); throw { code: j.error === "notion_error" ? "tool_error" : "proxy_" + (j.error || res.status) }; }
+            return { payload: j };
+          },
+        });
+      }
       if (name !== "db" && name !== "user") return Promise.resolve(null);
       if (!cfg || !cfg.apiKey) {
         overlay("<h2>還沒設定 Firebase</h2><p>firebase-config.js 裡還沒有填入 Firebase 專案設定。</p>");
@@ -670,6 +814,8 @@ try { if (localStorage.getItem("ledger.view") === "stats") state.view = "stats";
 // 支出類別圓餅要看誰的："both" 是兩人合計，否則是某個成員的 id（算他實際負擔的部分）。
 state.catWho = "both";
 try { state.catWho = localStorage.getItem("ledger.catWho") || "both"; } catch (e) {}
+state.statPage = "flow";
+try { state.statPage = localStorage.getItem("ledger.statPage") || "flow"; } catch (e) {}
 
 function pad(n) { return String(n).padStart(2, "0"); }
 function monthKey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
@@ -814,7 +960,23 @@ function armBtn(label, armedLabel, fn) {
   return btn;
 }
 
+// 首頁上方一行結算摘要；點開後是完整的結算畫面（按月結清、登出）。
+function renderBalStrip() {
+  const strip = $("balStrip"), [a, b] = state.members, d = balance();
+  const dot = (id) => el("span", { class: "dot", style: "background:" + colorOf(id) });
+  const short = (id) => id ? nameOf(id).replace(/（我）$/, "") : "另一半";
+  if (Math.abs(d) < 0.5) { strip.replaceChildren(el("span", { class: "bs-who" }, "目前兩清"), el("span", { class: "bs-go" }, "結算 ›")); return; }
+  const debtor = d > 0 ? b : a, creditor = d > 0 ? a : b;
+  strip.replaceChildren(
+    el("span", { class: "bs-who" }, debtor ? dot(debtor) : null, short(debtor), el("span", { class: "bs-arrow" }, "要給"), creditor ? dot(creditor) : null, short(creditor)),
+    el("span", { class: "bs-amt" }, money(Math.abs(d))),
+    el("span", { class: "bs-go" }, "結清 ›"));
+}
+function openBal() { $("scrim").hidden = false; $("balSheet").hidden = false; }
+function closeBal() { $("balSheet").hidden = true; if ($("sheet").hidden && $("cardSheet").hidden) $("scrim").hidden = true; }
+
 function renderBalance() {
+  renderBalStrip();
   const box = $("balance"); const line = box.querySelector(".line"); line.replaceChildren();
   box.querySelectorAll(".extra").forEach(n => n.remove());
   const [a, b] = state.members;
@@ -865,7 +1027,9 @@ function renderStats() {
   const items = state.expenses.filter(e => (e.date || "").startsWith(state.month));
   const total = items.reduce((s, e) => s + (Number(e.amount) || 0), 0);
   const [y, m] = state.month.split("-").map(Number);
-  box.append(flowCard(items));
+  // 統計分成幾頁，一次只顯示一頁，上方切換或左右滑換頁，畫面不用往下滑。
+  const pages = {}, add = (k, n) => (pages[k] = pages[k] || []).push(n);
+  add("flow", flowCard(items));
 
   // Last six months, ending at the selected month.
   const months = [];
@@ -881,14 +1045,15 @@ function renderStats() {
       el("span", { class: "stick", style: "height:" + (x.total / maxM * 100 * 0.78) + "%" }),
       el("span", { class: "m" }, mm + " 月")));
   }
-  box.append(el("section", { class: "card" },
+  add("trend", el("section", { class: "card" },
     el("h2", null, "最近六個月支出"),
     el("div", { class: "delta" }, delta === null ? "上個月沒有紀錄，無法比較。" : "比上個月" + (delta >= 0 ? "多 " : "少 ") + money(Math.abs(total - prev)) + "（" + (delta >= 0 ? "+" : "−") + Math.round(Math.abs(delta) * 100) + "%）"),
     trend));
 
   if (!items.length) {
-    box.append(el("div", { class: "empty" }, el("div", { class: "big" }, "這個月還沒有支出"), el("p", null, "記下支出後，這裡會顯示兩人各花了多少、錢都花在哪些類別。")));
-    box.append(cashCard(items));
+    add("cat", el("div", { class: "empty" }, el("div", { class: "big" }, "這個月還沒有支出"), el("p", null, "記下支出後，這裡會顯示兩人各花了多少、錢都花在哪些類別。")));
+    add("cash", cashCard(items));
+    showStatPages(box, pages);
     return;
   }
 
@@ -900,9 +1065,9 @@ function renderStats() {
   const sumShare = rows.reduce((s, r) => s + r.share, 0) || 1;
   const bar = el("div", { class: "splitbar", role: "img", "aria-label": rows.map(r => nameOf(r.id) + " " + Math.round(r.share / sumShare * 100) + "%").join("，") });
   for (const r of rows) if (r.share > 0) bar.append(el("span", { title: nameOf(r.id) + "：" + money(r.share) + "（" + Math.round(r.share / sumShare * 100) + "%）", style: "flex:" + r.share + ";background:" + colorOf(r.id) }));
-  box.append(el("section", { class: "card" },
+  add("people", el("section", { class: "card" },
     el("h2", null, "兩人花費"),
-    el("p", { class: "cap" }, "「實際花費」是照分帳方式算出每個人自己的部分，例如平分的晚餐各算一半。"),
+    el("p", { class: "cap" }, "實際花費＝照分帳方式算出自己負擔的部分（平分的各算一半）。"),
     grid, bar));
 
   // Categories as a donut, largest first; past six slices the smallest fold into one 「其餘」 slice.
@@ -958,10 +1123,10 @@ function renderStats() {
   // Tapping the donut cycles to the next person.
   svg.addEventListener("click", () => { const i = whoOpts.findIndex(o => o.id === who); setWho(whoOpts[(i + 1) % whoOpts.length].id); });
   const head = el("div", { class: "card-head" }, el("h2", null, "支出類別"), seg);
-  box.append(el("section", { class: "card" }, head, catTotal > 0 ? el("div", { class: "pie" }, svg, legend)
+  add("cat", el("section", { class: "card" }, head, catTotal > 0 ? el("div", { class: "pie" }, svg, legend)
     : el("p", { class: "cap" }, (who === state.me ? "我" : nameOf(who)) + "這個月還沒有要負擔的支出。")));
 
-  box.append(cashCard(items));
+  add("cash", cashCard(items));
 
   // Places: where the month's money went, for entries that have a place.
   const byPlace = new Map();
@@ -975,9 +1140,40 @@ function renderStats() {
       el("span", { class: "nm" }, name),
       el("span", { class: "track" }, el("span", { class: "fill", style: "display:block;width:" + (p.v / maxP * 100) + "%" })),
       el("span", { class: "v" }, money(p.v), el("small", null, p.n + " 筆"))));
-    box.append(el("section", { class: "card" }, el("h2", null, "地點"),
+    add("place", el("section", { class: "card" }, el("h2", null, "地點"),
       el("p", { class: "cap" }, "有填地點的支出共 " + money(placed) + (places.length > 8 ? "，只列花最多的 8 個地方" : "") + "。"), bars));
   }
+  showStatPages(box, pages);
+}
+
+const STAT_PAGES = [["flow", "收支"], ["people", "兩人"], ["cat", "類別"], ["trend", "趨勢"], ["cash", "回饋"], ["place", "地點"]];
+function setStatPage(k, dir) {
+  state.statPage = k; state.statSlide = dir || null;
+  try { localStorage.setItem("ledger.statPage", k); } catch (e) {}
+  render();
+}
+function showStatPages(box, pages) {
+  let i = STAT_PAGES.findIndex(([k]) => k === state.statPage);
+  if (i < 0) { i = 0; state.statPage = "flow"; }
+  const seg = el("div", { class: "seg spages", role: "tablist", "aria-label": "統計項目" });
+  STAT_PAGES.forEach(([k, label], j) => seg.append(el("button", { type: "button", role: "tab", "aria-selected": String(j === i), "aria-pressed": String(j === i),
+    onclick: () => { if (j !== i) setStatPage(k, j > i ? "r" : "l"); } }, label)));
+  const body = pages[state.statPage] || [state.statPage === "place"
+    ? el("div", { class: "empty" }, el("div", { class: "big" }, "這個月沒有地點資料"), el("p", null, "記帳時填上地點（或按「附近店家」），這裡就會列出錢都花在哪些地方。"))
+    : el("div", { class: "empty" }, el("div", { class: "big" }, "這個月還沒有支出"), el("p", null, "記下支出後，這裡會顯示兩人各花了多少。"))];
+  const page = el("div", { class: "spage" + (state.statSlide ? " from-" + state.statSlide : ""), role: "tabpanel" }, ...body);
+  state.statSlide = null;
+  // 左右滑換頁：往左滑看下一頁，往右滑看上一頁。
+  let sx = null, sy = 0;
+  page.addEventListener("touchstart", (e) => { if (e.touches.length !== 1) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  page.addEventListener("touchend", (e) => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const j = i + (dx < 0 ? 1 : -1);
+    if (j >= 0 && j < STAT_PAGES.length) setStatPage(STAT_PAGES[j][0], dx < 0 ? "r" : "l");
+  });
+  box.replaceChildren(seg, page);
 }
 
 // 本月收支：收入、支出、結餘；有收入時再列每個人的收入、實際花費、結餘，以及收入類別。
@@ -988,7 +1184,7 @@ function flowCard(items) {
       el("span", null, "收入"), el("span", { class: "v inc-v" }, "+" + money(inc)),
       el("span", null, "支出"), el("span", { class: "v" }, "−" + money(exp)),
       el("span", { class: "bal" }, "結餘"), el("span", { class: "v bal" + (bal < 0 ? " neg" : "") }, (bal < 0 ? "−" : "") + money(Math.abs(bal)))));
-  if (!incs.length) { sec.append(el("p", { class: "cap" }, "這個月還沒有收入。按「＋ 記一筆」後切到「收入」，就能記薪水、獎金、投資收入。")); return sec; }
+  if (!incs.length) { sec.append(el("p", { class: "cap" }, "這個月還沒有收入。記一筆時切到「收入」就能記。")); return sec; }
   const ppl = state.members.length ? state.members : [state.me];
   const grid = el("div", { class: "people p4" }, el("span"), el("span", { class: "h" }, "收入"), el("span", { class: "h" }, "花費"), el("span", { class: "h" }, "結餘"));
   for (const id of ppl) {
@@ -996,7 +1192,7 @@ function flowCard(items) {
     grid.append(el("span", { class: "n" }, el("span", { class: "dot", style: "background:" + colorOf(id) }), nameOf(id)),
       el("span", { class: "v inc-v" }, signed(i)), el("span", { class: "v" }, signed(sp)), el("span", { class: "v" + (b < 0 ? " neg" : "") }, signed(b)));
   }
-  sec.append(el("p", { class: "cap" }, "每個人的「花費」是照分帳方式算出自己負擔的部分，例如平分的晚餐各算一半。"), grid);
+  sec.append(el("p", { class: "cap" }, "花費＝照分帳方式算出自己負擔的部分（平分的各算一半）。"), grid);
   const byCat = new Map();
   for (const e of incs) { const c = incCatOf(e.category).id; byCat.set(c, (byCat.get(c) || 0) + (Number(e.amount) || 0)); }
   const cats = [...byCat.entries()].sort((p, q) => q[1] - p[1]), maxC = cats[0][1] || 1;
@@ -1066,7 +1262,7 @@ function renderList() {
     el("button", { type: "button", class: "mid", title: isNow ? "" : "回到這個月", onclick: () => { if (!isNow) { state.slide = state.month > monthKey(new Date()) ? "l" : "r"; state.month = monthKey(new Date()); render(); } } },
       el("span", { class: "label" }, y + " 年 " + m + " 月"),
       el("span", { class: "total" }, money(total)),
-      el("span", { class: "sub" }, monthSubText(items) + (isNow ? "" : "・點這裡回本月"))),
+      el("span", { class: "sub" }, monthSubText(items) + (isNow ? "" : "・點這裡回本月"), settles.length ? el("span", { class: "sublegend" }, settleMark(), "＝有結清") : null)),
     el("button", { type: "button", class: "arr", "aria-label": "下個月", onclick: () => shiftMonth(1) }, "›"));
   const calbox = el("section", { class: "calbox" + (state.slide ? " from-" + state.slide : "") }, calHead, cal);
   state.slide = null;
@@ -1078,7 +1274,6 @@ function renderList() {
     const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftMonth(dx < 0 ? 1 : -1);
   });
-  if (settles.length) calbox.append(el("div", { class: "callegend" }, settleMark(), "有結清的日子"));
   list.append(calbox);
 
   // The picked day's entries.
@@ -1148,6 +1343,7 @@ function renderList() {
       el("span", { class: "amt" }, money(e.amount))));
   }
   const sec = el("section", { class: "day" }, head);
+  const keepTop = state.dayScroll && state.dayScroll.day === day ? state.dayScroll.top : 0;
   const keys = [...order.filter(k => groups.has(k)), ...[...groups.keys()].filter(k => !order.includes(k) && k !== "settle"), ...(groups.has("settle") ? ["settle"] : [])];
   for (const k of keys) {
     const g = groups.get(k), person = k !== "shared" && k !== "settle";
@@ -1158,6 +1354,8 @@ function renderList() {
       el("span", null, amt)), g.box);
   }
   list.append(sec);
+  sec.scrollTop = keepTop;
+  sec.addEventListener("scroll", () => { state.dayScroll = { day, top: sec.scrollTop }; }, { passive: true });
 }
 // Which group a day entry sits in: "shared", or the id of the person who bears all of it (or received the income).
 function dayGroupOf(e) {
@@ -1515,7 +1713,7 @@ async function loadInbox() {
   } catch (e) {
     inbox.status = "error";
     const code = e && e.code;
-    inbox.error = code === "needs_reauth" ? "Notion 的連線過期了，請到 claude.ai 的「設定 > 連接器」重新連接 Notion。"
+    inbox.error = code === "needs_reauth" ? "Notion 的連線出了問題，請稍後再按「重新整理」。"
       : code === "server_not_connected" ? "這個帳號還沒連接 Notion。到 claude.ai 的「設定 > 連接器」連接後就能匯入。"
       : code === "not_in_manifest" || code === "approval_required" ? "需要你允許帳本讀取 Notion，按「讀取付款紀錄」時會再問一次。"
       : code === "tool_error" ? "Notion 回報錯誤：找不到「待記帳」資料表，或它被移動、刪除了。"
@@ -1640,7 +1838,7 @@ function renderInbox() {
   refresh.disabled = inbox.status === "loading";
   refresh.onclick = loadInbox;
   box.append(el("div", { class: "ihead" }, el("h2", null, "自動記帳", rows.length ? el("span", { class: "count" }, String(rows.length)) : null), refresh));
-  if (inbox.status === "idle") box.append(el("p", { class: "muted" }, "捷徑送到 Notion「待記帳」的付款會自動記進帳本，明細上標「自動」。缺金額或可能重複的會留在這裡讓你確認。第一次讀取時 claude.ai 會問你是否允許。"));
+  if (inbox.status === "idle") box.append(el("p", { class: "muted" }, "捷徑送到 Notion「待記帳」的付款會自動記進帳本，明細上標「自動」。缺金額或可能重複的會留在這裡讓你確認。"));
   else if (inbox.status === "error") box.append(el("p", { class: "muted" }, inbox.error));
   else if (inbox.status === "ok" && !rows.length) box.append(el("p", { class: "muted" }, "目前沒有待確認的付款。新的付款會自動記進帳本，明細上標「自動」。"));
   for (const r of rows) {
@@ -1890,7 +2088,7 @@ async function start() {
   const [db, user] = await Promise.all([use("db"), use("user")]);
   state.db = db; state.user = user;
   if (!db || !user) {
-    $("balance").hidden = true;
+    $("balance").hidden = true; $("balStrip").hidden = true;
     $("list").replaceChildren(el("div", { class: "empty" }, el("div", { class: "big" }, "需要登入才能使用帳本"), el("p", null, "請用 Google 帳號登入後重新打開這個網頁，兩人的紀錄會存在同一本帳本裡。")));
     return;
   }
@@ -1962,7 +2160,9 @@ document.addEventListener("visibilitychange", () => {
 // 擋掉 iPhone 上的雙指縮放。
 for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 document.addEventListener("touchmove", (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
-$("scrim").onclick = () => { closeSheet(); closeCards(); };
+$("scrim").onclick = () => { closeSheet(); closeCards(); closeBal(); };
+$("balStrip").onclick = openBal;
+$("balClose").onclick = closeBal;
 $("payers").addEventListener("change", () => { state.formCard = lastCard(picked("payer")); state.ruleTouched = false; renderCardField(); });
 $("cardChips").addEventListener("change", () => { state.formCard = picked("card") || ""; state.ruleTouched = false; renderCardField(); });
 $("ruleChips").addEventListener("change", () => { state.ruleTouched = true; state.formRule = Number(picked("rule")); cardHint(); });
@@ -1983,7 +2183,7 @@ $("sheet").addEventListener("click", (e) => {
   const f = document.activeElement; if (f && f.classList.contains("calcin")) f.blur();
   closeKeypad();
 });
-document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("cardSheet").hidden) closeCards(); else if (!$("sheet").hidden) closeSheet(); });
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("cardSheet").hidden) closeCards(); else if (!$("sheet").hidden) closeSheet(); else if (!$("balSheet").hidden) closeBal(); });
 renderMonth();
 $("list").hidden = state.view !== "list";
 $("monthBar").hidden = state.view !== "stats";
@@ -2136,7 +2336,7 @@ start();
 <script>
 (function () {
   const f = document.getElementById("hostFoot");
-  const t = setInterval(() => { if (!window.hostSignOut) return; clearInterval(t); document.getElementById("hostWho").textContent = window.hostEmail; f.hidden = false; }, 500);
+  const t = setInterval(() => { if (!window.hostSignOut) return; clearInterval(t); document.getElementById("hostWho").textContent = window.hostEmail; const slot = document.getElementById("acctSlot"); if (slot) slot.append(f); f.hidden = false; }, 500);
   document.getElementById("hostOutBtn").onclick = () => window.hostSignOut && window.hostSignOut();
 })();
 </script>
