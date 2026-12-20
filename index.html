@@ -447,6 +447,32 @@ nav.tabs .fab { position: static; padding: 12px 20px; box-shadow: none; font-siz
 .chips.catgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 5px; }
 .chips.catgrid label { flex-direction: column; justify-content: center; gap: 0; padding: 3px 2px; border-radius: 10px; font-size: 12.5px; min-width: 0; text-align: center; line-height: 1.2; }
 .chips.catgrid label .ico { width: 18px; height: 18px; }
+/* 自動重複記帳 */
+select.txt { height: 40px; color: var(--ink); font-size: 16px; }
+#repField[hidden], .actions .repsel[hidden] { display: none; }
+.actions .repsel { width: auto; flex: none; height: 46px; padding: 0 10px; }
+.actions .repsel.on { border-color: var(--accent); color: var(--accent); font-weight: 500; }
+.actions .primary { flex: 1; }
+.field.inl > .lbl { line-height: 40px; font-size: 13px; }
+.repin { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-height: 40px; }
+.repin select { flex: 1; }
+.repin .reptxt { flex: 1; min-width: 0; font-size: 14px; }
+.repin .settle, .recrow .settle { flex: none; font-size: 13px; padding: 5px 12px; border: 1px solid var(--line); background: transparent; color: var(--danger); border-radius: 999px; }
+.repin .settle.armed, .recrow .settle.armed { background: var(--danger); color: var(--paper); border-color: var(--danger); }
+.repsync { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); width: 100%; }
+.repsync input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+#repHint .linkbtn { padding: 0 2px; font-size: 12px; }
+.recopen { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; font-size: 14px; color: var(--ink); }
+.recopen .n { color: var(--muted); }
+.reclist { display: flex; flex-direction: column; gap: 8px; }
+.recrow { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.recrow .cat { grid-row: span 2; }
+.recrow .title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recrow .amt { font-variant-numeric: tabular-nums; font-weight: 500; }
+.recrow .meta { font-size: 12px; color: var(--muted); display: flex; gap: 4px 10px; align-items: center; flex-wrap: wrap; }
+.recrow .meta > span { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.recrow .settle { justify-self: end; }
+.recrow.inc .amt { color: var(--inc); }
 .chips.catgrid .chip-add { border-radius: 10px; padding: 3px 2px; font-size: 12.5px; }
 .sheet { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
 /* 日期、誰付的：各一行，標籤放左邊 */
@@ -526,6 +552,7 @@ nav.tabs .fab { position: static; padding: 12px 20px; box-shadow: none; font-siz
       <div class="lbl">目前結算</div>
       <div class="line"><div class="who-owes">載入中…</div></div>
     </section>
+    <button type="button" class="ghost recopen" id="recOpen"><span>固定自動記帳</span><span class="n" id="recN"></span></button>
     <div id="acctSlot"></div>
   </div>
 </div>
@@ -573,6 +600,10 @@ nav.tabs .fab { position: static; padding: 12px 20px; box-shadow: none; font-siz
         <div class="chips" id="payers"></div>
       </div>
     </div>
+    <div class="field inl" id="repField" hidden>
+      <span class="lbl">重複</span>
+      <div class="repin" id="repin"></div>
+    </div>
     <div class="field" id="cardField" hidden>
       <span class="lbl">刷哪張卡</span>
       <div class="chips" id="cardChips"></div>
@@ -585,9 +616,11 @@ nav.tabs .fab { position: static; padding: 12px 20px; box-shadow: none; font-siz
       <div class="custom" id="customBox" hidden></div>
       <p class="hint" id="splitHint"></p>
     </div>
+    <p class="hint" id="repHint" hidden></p>
     <p class="err" id="err" hidden></p>
     <div class="actions">
       <button type="button" class="ghost-danger" id="del" hidden>刪除</button>
+      <select class="txt repsel" id="repeat" aria-label="自動重複記帳" aria-describedby="repHint"><option value="">不重複</option><option value="week">每週重複</option><option value="month">每月重複</option><option value="year">每年重複</option></select>
       <button type="submit" class="primary" id="save">儲存</button>
     </div>
   </form>
@@ -606,6 +639,16 @@ nav.tabs .fab { position: static; padding: 12px 20px; box-shadow: none; font-siz
 </div>
 <div class="sheet" id="cardSheet" hidden role="dialog" aria-modal="true" aria-labelledby="cardTitle">
   <form id="cardForm" novalidate></form>
+</div>
+<div class="sheet" id="recSheet" hidden role="dialog" aria-modal="true" aria-labelledby="recTitle">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <h3 id="recTitle">固定自動記帳</h3>
+      <button type="button" class="x" id="recClose" aria-label="關閉">×</button>
+    </div>
+    <div class="reclist" id="recList"></div>
+    <p class="hint">到了日子，誰先打開帳本就會自動記下，兩人不會重複記。停止後，已經記下的紀錄會留著。</p>
+  </div>
 </div>
 <div class="toast" id="toast" hidden></div>
 
@@ -809,7 +852,7 @@ const SPLITS = [
   { id: "custom", name: "自訂金額", hint: "自己填兩人各負擔多少，填一邊，另一邊會自動算好。" },
 ];
 const $ = (id) => document.getElementById(id);
-const state = { db: null, user: null, me: null, canWrite: true, members: [], profiles: {}, expenses: [], incomes: [], settlements: [], cards: [], customCats: [], month: monthKey(new Date()), editing: null, view: "list", day: null };
+const state = { db: null, user: null, me: null, canWrite: true, members: [], profiles: {}, expenses: [], incomes: [], settlements: [], cards: [], customCats: [], recurring: [], month: monthKey(new Date()), editing: null, view: "list", day: null };
 try { if (localStorage.getItem("ledger.view") === "stats") state.view = "stats"; } catch (e) {}
 // 支出類別圓餅要看誰的："both" 是兩人合計，否則是某個成員的 id（算他實際負擔的部分）。
 state.catWho = "both";
@@ -973,7 +1016,7 @@ function renderBalStrip() {
     el("span", { class: "bs-go" }, "結清 ›"));
 }
 function openBal() { $("scrim").hidden = false; $("balSheet").hidden = false; }
-function closeBal() { $("balSheet").hidden = true; if ($("sheet").hidden && $("cardSheet").hidden) $("scrim").hidden = true; }
+function closeBal() { $("balSheet").hidden = true; if ($("sheet").hidden && $("cardSheet").hidden && $("recSheet").hidden) $("scrim").hidden = true; }
 
 function renderBalance() {
   renderBalStrip();
@@ -1323,7 +1366,8 @@ function renderList() {
           el("div", { class: "meta" },
             el("span", { class: "dot", style: "background:" + colorOf(e.receivedBy) }),
             nameOf(e.receivedBy) + " 的收入",
-            el("span", { class: "tag inc" }, ic.name))),
+            el("span", { class: "tag inc" }, ic.name),
+            e.recurring ? el("span", { class: "tag auto", title: "固定自動記帳" }, "固定") : null)),
         el("span", { class: "amt inc" }, "+" + money(e.amount))));
       continue;
     }
@@ -1339,6 +1383,7 @@ function renderList() {
           el("span", null, c.name),
           e.card ? el("span", { class: "tag", title: e.cardRule ? e.cardRule + " " + e.cardRate + "%" : "" }, cardLabel(e)) : null,
           e.auto ? el("span", { class: "tag auto", title: "從" + (e.source || "付款通知") + "自動記帳" }, "自動") : null,
+          e.recurring ? el("span", { class: "tag auto", title: "固定自動記帳" }, "固定") : null,
           e.place ? placeTag(e.place) : null)),
       el("span", { class: "amt" }, money(e.amount))));
   }
@@ -1399,6 +1444,8 @@ function openSheet(exp, pre) {
   state.ruleTouched = !!(exp && exp.card);
   state.formRule = exp && exp.card ? ruleIndexByName(cardById(exp.card), exp.cardRule) : -1;
   renderCardField();
+  state.formRep = "";
+  renderRepeat();
   buildCustom((exp && !isInc ? exp : null) || (pre && pre.split === "custom" ? { amount: pre.amount, split: "custom", payerShare: pre.payerShare, paidBy: pre.paidBy || state.me } : null));
   updateSplitHint();
   $("err").hidden = true;
@@ -1470,7 +1517,7 @@ async function addCat(kind) {
   renderCats(kind, id);
   toast("已新增「" + n + "」");
 }
-function closeSheet() { closeKeypad(); $("scrim").hidden = true; $("sheet").hidden = true; state.editing = null; state.importId = null; }
+function closeSheet() { closeKeypad(); if ($("balSheet").hidden && $("recSheet").hidden) $("scrim").hidden = true; $("sheet").hidden = true; state.editing = null; state.importId = null; }
 // Two linked share inputs, one per person; typing in one fills the other with the remainder.
 function shareIds() { const ids = state.members.length ? [...state.members] : [state.me]; if (ids.length < 2) ids.push("partner"); return ids; }
 function buildCustom(exp) {
@@ -1578,15 +1625,18 @@ async function save(ev) {
   }
   $("save").disabled = true;
   try {
+    const rule = repeatFor(body, "expense");
     if (state.editing) {
       const keep = {};
-      for (const k of ["auto", "source", "importId"]) if (state.editing[k] != null) keep[k] = state.editing[k];
+      for (const k of ["auto", "source", "importId", "recurring"]) if (state.editing[k] != null) keep[k] = state.editing[k];
       await state.db.doc("expenses/" + state.editing.id).set({ ...body, ...keep, createdBy: state.editing.createdBy || state.me, createdAt: state.editing.createdAt || Date.now(), updatedAt: Date.now() });
-      toast("已更新");
+      await finishRepeat(rule, body);
+      toast(rule ? "已更新，" + repLabel(rule) + "會自動記" : "已更新");
     } else {
       const ref = await state.db.collection("expenses").add({ ...body, createdBy: state.me, createdAt: Date.now() });
+      await finishRepeat(rule, body);
       if (state.importId) { try { await state.db.doc("imports/" + state.importId).set({ status: "added", expense: ref.id, at: Date.now(), by: state.me }); } catch (e) {} }
-      toast("已記下");
+      toast(rule ? "已記下，" + repLabel(rule) + "會自動記" : "已記下");
     }
     state.month = body.date.slice(0, 7); state.day = body.date;
     rememberCard(body.paidBy, body.card || "");
@@ -1608,13 +1658,16 @@ async function saveIncome(amount) {
   };
   $("save").disabled = true;
   try {
+    const rule = repeatFor(body, "income");
+    if (state.editing && state.editing.recurring) body.recurring = state.editing.recurring;
     if (state.editing) {
       await state.db.doc("incomes/" + state.editing.id).set({ ...body, createdBy: state.editing.createdBy || state.me, createdAt: state.editing.createdAt || Date.now(), updatedAt: Date.now() });
-      toast("已更新");
+      toast(rule ? "已更新，" + repLabel(rule) + "會自動記" : "已更新");
     } else {
       await state.db.collection("incomes").add({ ...body, createdBy: state.me, createdAt: Date.now() });
-      toast("已記下收入");
+      toast(rule ? "已記下收入，" + repLabel(rule) + "會自動記" : "已記下收入");
     }
+    await finishRepeat(rule, body);
     state.month = body.date.slice(0, 7); state.day = body.date;
     closeSheet();
   } catch (e) {
@@ -1629,6 +1682,127 @@ async function remove() {
   try { await state.db.doc((state.editing.kind === "income" ? "incomes/" : "expenses/") + state.editing.id).delete(); toast("已刪除"); closeSheet(); }
   catch (e) { $("err").textContent = "沒有刪除成功，請再試一次。"; $("err").hidden = false; }
 }
+
+// ---- 自動重複記帳：recurring/{id} 存一條規則，到期時誰先打開帳本就補記，用固定的紀錄 id 和交易避免兩人重複記。
+// 規則 { kind: expense|income, freq: week|month|year, day (每月幾號 / 每年幾號), mon (每年幾月), start, next (下一次要記的日期), template (金額等，除了日期), createdBy, createdAt }
+const REP_FREQS = [["", "不重複"], ["week", "每週"], ["month", "每月"], ["year", "每年"]];
+function ymdOf(dt) { return dt.getFullYear() + "-" + pad(dt.getMonth() + 1) + "-" + pad(dt.getDate()); }
+// 某年某月的第 d 天，超過月底就記在月底（例如每月 31 號，2 月記在 28 號）。
+function clampDay(y, m, d) { const last = new Date(y, m, 0).getDate(); return y + "-" + pad(m) + "-" + pad(Math.min(d, last)); }
+function repNext(rule, after) {
+  const [y, m, d] = after.split("-").map(Number);
+  if (rule.freq === "week") return ymdOf(new Date(y, m - 1, d + 7));
+  if (rule.freq === "year") return clampDay(y + 1, rule.mon || m, rule.day || d);
+  return m === 12 ? clampDay(y + 1, 1, rule.day || d) : clampDay(y, m + 1, rule.day || d);
+}
+function repRule(freq, date) { const [, m, d] = date.split("-").map(Number); return { freq, day: d, mon: m, start: date }; }
+function repLabel(rule) {
+  if (!rule) return "";
+  if (rule.freq === "week") { const [y, m, d] = rule.start.split("-").map(Number); return "每週" + "日一二三四五六"[new Date(y, m - 1, d).getDay()]; }
+  if (rule.freq === "year") return "每年 " + rule.mon + "/" + rule.day;
+  return "每月 " + rule.day + " 號";
+}
+function shortDate(s) { const [y, m, d] = s.split("-").map(Number); return (y !== new Date().getFullYear() ? y + "/" : "") + m + "/" + d; }
+function ruleById(id) { return id ? state.recurring.find(r => r.id === id) || null : null; }
+
+// 表單裡的「重複」那一行：新紀錄是下拉選單；從固定記帳產生的紀錄，顯示是哪條規則和「停止」。
+function renderRepeat() {
+  const box = $("repin"), exp = state.editing, sel = $("repeat");
+  const rule = exp ? ruleById(exp.recurring) : null;
+  // 已經連到規則的紀錄（或規則已停止）不再顯示下拉選單，改成上面一行說明。
+  sel.hidden = !!(exp && exp.recurring);
+  sel.value = state.formRep || ""; sel.disabled = !state.canWrite;
+  $("repField").hidden = !(exp && exp.recurring);
+  if (rule) {
+    box.replaceChildren(
+      el("span", { class: "reptxt" }, repLabel(rule) + "自動記，下次 " + shortDate(rule.next)),
+      armBtn("停止", "確認停止", async () => { await state.db.doc("recurring/" + rule.id).delete(); toast("已停止，之後不會再自動記"); }),
+      el("label", { class: "repsync" }, el("input", { type: "checkbox", id: "repSync" }), "之後自動記的也改成這次的內容"));
+  } else if (exp && exp.recurring) box.replaceChildren(el("span", { class: "reptxt" }, "固定記帳產生的（已停止）"));
+  else box.replaceChildren();
+  updateRepHint();
+}
+function updateRepHint() {
+  const hint = $("repHint"), v = state.formRep, date = $("date").value;
+  $("repeat").classList.toggle("on", !!v);
+  if (!v || !date || $("repeat").hidden) { hint.hidden = true; return; }
+  const r = repRule(v, date);
+  const parts = [repLabel(r) + "會自動記一筆一樣的，下一次 " + shortDate(repNext(r, date)) + "。"];
+  if (state.recurring.length) { const b = el("button", { type: "button", class: "linkbtn" }, "管理固定記帳"); b.onclick = openRec; parts.push(" ", b); }
+  hint.replaceChildren(...parts); hint.hidden = false;
+}
+// 存檔時要新增的規則（沒選重複就是 null）。body 會加上 recurring，讓這筆也連到規則。
+function repeatFor(body, kind) {
+  const sel = $("repeat"), v = !sel.hidden && !sel.disabled ? sel.value : "";
+  if (!v || !state.db || !state.db.collection("recurring").doc) return null;
+  const ref = state.db.collection("recurring").doc();
+  body.recurring = ref.id;
+  return { ...repRule(v, body.date), ref, kind };
+}
+function repTemplate(body) { const t = { ...body }; delete t.date; delete t.recurring; return t; }
+async function finishRepeat(rule, body) {
+  if (rule) {
+    const { ref, ...r } = rule;
+    try { await ref.set({ ...r, next: repNext(r, body.date), template: repTemplate(body), createdBy: state.me, createdAt: Date.now() }); }
+    catch (e) { toast("這筆記下了，但固定記帳沒有設定成功"); }
+    runRecurring();
+    return;
+  }
+  const sync = $("repSync"), old = state.editing && ruleById(state.editing.recurring);
+  if (sync && sync.checked && old) { try { await state.db.doc("recurring/" + old.id).update({ template: repTemplate(body), updatedAt: Date.now() }); } catch (e) {} }
+}
+
+// 到期的規則補記：交易裡讀規則的 next，寫入紀錄 rec_{規則}_{日期}，再把 next 往後推，兩支手機同時打開也只會記一次。
+async function runRecurring() {
+  if (!state.canWrite || !state.db || !state.db.runTransaction || runRecurring.busy) return;
+  const t = today(), due = state.recurring.filter(r => r.next && r.next <= t);
+  if (!due.length) return;
+  runRecurring.busy = true;
+  let made = 0;
+  try {
+    for (const r of due) {
+      try {
+        made += await state.db.runTransaction(async (tx) => {
+          const ref = state.db.doc("recurring/" + r.id), snap = await tx.get(ref);
+          if (!snap.exists) return 0;
+          const x = snap.data(), col = x.kind === "income" ? "incomes" : "expenses";
+          let d = x.next, n = 0;
+          while (d && d <= t && n < 60) {
+            tx.set(state.db.doc(col + "/rec_" + r.id + "_" + d.replace(/-/g, "")), { ...x.template, date: d, recurring: r.id, createdBy: x.createdBy || state.me, createdAt: Date.now() });
+            d = repNext(x, d); n++;
+          }
+          if (n) tx.update(ref, { next: d, lastRun: Date.now() });
+          return n;
+        });
+      } catch (e) {}
+    }
+  } finally { runRecurring.busy = false; }
+  if (made) toast("已自動記下 " + made + " 筆固定記帳");
+}
+
+// 管理畫面：列出所有固定記帳，可以停止。
+function renderRecCount() { $("recN").textContent = state.recurring.length ? state.recurring.length + " 筆 ›" : "還沒有 ›"; }
+function openRec() { renderRecSheet(); $("scrim").hidden = false; $("recSheet").hidden = false; }
+function closeRec() { $("recSheet").hidden = true; if ($("sheet").hidden && $("cardSheet").hidden && $("balSheet").hidden) $("scrim").hidden = true; }
+function renderRecSheet() {
+  const list = $("recList");
+  if (!state.recurring.length) { list.replaceChildren(el("p", { class: "hint" }, "還沒有固定記帳。記一筆時把「重複」選成每月，例如訂閱費、房租、電話費，之後每個月就會自動記。")); return; }
+  const rows = [...state.recurring].sort((a, b) => (a.next || "").localeCompare(b.next || ""));
+  list.replaceChildren(...rows.map(r => {
+    const t = r.template || {}, inc = r.kind === "income", c = inc ? incCatOf(t.category) : catOf(t.category), who = inc ? t.receivedBy : t.paidBy;
+    return el("div", { class: "recrow" + (inc ? " inc" : "") },
+      el("span", { class: "cat", "aria-hidden": "true" }, icon(c.id)),
+      el("span", { class: "title" }, t.note || c.name),
+      el("span", { class: "amt" }, (inc ? "+" : "") + money(t.amount || 0)),
+      el("span", { class: "meta" }, el("span", null, repLabel(r)), el("span", null, "下次 " + shortDate(r.next || r.start)), el("span", null, el("span", { class: "dot", style: "background:" + colorOf(who) }), nameOf(who).replace(/（我）$/, "") + (inc ? " 收" : " 付"))),
+      armBtn("停止", "確認停止", async () => { await state.db.doc("recurring/" + r.id).delete(); toast("已停止"); }));
+  }));
+}
+$("recOpen").onclick = () => { $("balSheet").hidden = true; openRec(); };
+$("recClose").onclick = closeRec;
+$("date").addEventListener("change", updateRepHint);
+$("repeat").onchange = () => { state.formRep = $("repeat").value; updateRepHint(); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden) runRecurring(); });
 
 // ---- Auto-logging inbox: iPhone Shortcuts write payments into a Notion database; this reads them back.
 const NOTION = { server: "Notion", tool: "notion-query-data-sources", source: "collection://c1eb49ab-0241-4f40-84bc-4296ef5b89e2", dataSourceId: "c1eb49ab-0241-4f40-84bc-4296ef5b89e2", dbUrl: "https://www.notion.so/d7b4459faa034409b24a9a62b789f5f3" };
@@ -2133,6 +2307,13 @@ async function start() {
     if (!$("sheet").hidden) renderCats(state.formKind, picked("cat"));
     render();
   }, () => {});
+  db.collection("recurring").orderBy("createdAt").limit(200).onSnapshot((snap) => {
+    state.recurring = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderRecCount();
+    if (!$("recSheet").hidden) renderRecSheet();
+    if (!$("sheet").hidden && state.editing && state.editing.recurring) renderRepeat();
+    runRecurring();
+  }, () => {});
   db.collection("settlements").orderBy("createdAt", "desc").limit(1000).onSnapshot((snap) => {
     state.settlements = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     render();
@@ -2160,7 +2341,7 @@ document.addEventListener("visibilitychange", () => {
 // 擋掉 iPhone 上的雙指縮放。
 for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 document.addEventListener("touchmove", (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
-$("scrim").onclick = () => { closeSheet(); closeCards(); closeBal(); };
+$("scrim").onclick = () => { closeRec(); closeSheet(); closeCards(); closeBal(); };
 $("balStrip").onclick = openBal;
 $("balClose").onclick = closeBal;
 $("payers").addEventListener("change", () => { state.formCard = lastCard(picked("payer")); state.ruleTouched = false; renderCardField(); });
@@ -2183,7 +2364,7 @@ $("sheet").addEventListener("click", (e) => {
   const f = document.activeElement; if (f && f.classList.contains("calcin")) f.blur();
   closeKeypad();
 });
-document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("cardSheet").hidden) closeCards(); else if (!$("sheet").hidden) closeSheet(); else if (!$("balSheet").hidden) closeBal(); });
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("recSheet").hidden) closeRec(); else if (!$("cardSheet").hidden) closeCards(); else if (!$("sheet").hidden) closeSheet(); else if (!$("balSheet").hidden) closeBal(); });
 renderMonth();
 $("list").hidden = state.view !== "list";
 $("monthBar").hidden = state.view !== "stats";
