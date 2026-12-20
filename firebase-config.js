@@ -8,3 +8,6 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "594487740861",
   appId: "1:594487740861:web:1950a35f61d5679823aad4"
 };
+
+// Google Places API (New) 金鑰：只限 https://box159.github.io/* 使用、只開 Places API (New)，每日上限 100 次。
+window.PLACES_KEY = "AIzaSyBhCBO-9-FAPHPZZ4NVpSSEmnKub-h9msE";

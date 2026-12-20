@@ -2040,7 +2040,39 @@ start();
         .map(f => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], tags: { name: f.properties.name, [f.properties.osm_key]: f.properties.osm_value } }));
     } finally { clearTimeout(timer); }
   }
+  // Google 地圖的店家（有金鑰時優先用）：Places API (New) Nearby Search，依距離排序。
+  const GTYPE_CAT = (types) => {
+    const t = (types || []).join(" ");
+    if (/\b(cafe|coffee_shop|tea_house|juice_shop|bubble_tea_shop)\b/.test(t)) return "drink";
+    if (/(restaurant|meal_takeaway|meal_delivery|bakery|food_court|dessert|ice_cream_shop|bar\b|pub\b)/.test(t)) return "food";
+    if (/\b(convenience_store|supermarket|grocery_store|drugstore|pharmacy|hardware_store|discount_store)\b/.test(t)) return "grocery";
+    if (/\b(gas_station|parking|train_station|bus_station|transit_station|subway_station|taxi_stand|electric_vehicle_charging_station)\b/.test(t)) return "transport";
+    if (/\b(movie_theater|amusement_park|karaoke|bowling_alley|night_club|gym|fitness_center)\b/.test(t)) return "fun";
+    if (/\b(lodging|hotel|hostel|tourist_attraction)\b/.test(t)) return "travel";
+    if (/(_store\b|shopping_mall|department_store|market\b)/.test(t)) return "shopping";
+    return "";
+  };
+  // 只找會花錢的地方（不要律師事務所、工程行這類）。
+  const GTYPES = ["restaurant","cafe","coffee_shop","bakery","meal_takeaway","bar","fast_food_restaurant","ice_cream_shop","dessert_shop","tea_house","juice_shop","food_court","convenience_store","supermarket","grocery_store","drugstore","pharmacy","department_store","shopping_mall","clothing_store","shoe_store","electronics_store","book_store","home_goods_store","hardware_store","furniture_store","discount_store","store","market","pet_store","sporting_goods_store","gas_station","parking","movie_theater","gym","beauty_salon","hair_care","lodging","tourist_attraction","amusement_park","karaoke"];
+  async function google(lat, lon, r) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 9000);
+    try {
+      const res = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
+        method: "POST", signal: ctl.signal,
+        headers: { "Content-Type": "application/json", "X-Goog-Api-Key": window.PLACES_KEY, "X-Goog-FieldMask": "places.displayName,places.location,places.types" },
+        body: JSON.stringify({ includedTypes: GTYPES, maxResultCount: 20, rankPreference: "DISTANCE", languageCode: "zh-TW", regionCode: "TW",
+          locationRestriction: { circle: { center: { latitude: lat, longitude: lon }, radius: Math.min(r, 50000) } } }),
+      });
+      if (!res.ok) throw new Error("Google HTTP " + res.status);
+      const j = await res.json();
+      return (j.places || []).filter(p => p.displayName && p.displayName.text && p.location)
+        .map(p => ({ lat: p.location.latitude, lon: p.location.longitude, google: true, cat: GTYPE_CAT(p.types), tags: { name: p.displayName.text } }));
+    } finally { clearTimeout(timer); }
+  }
   async function both(lat, lon, r) {
+    if (window.PLACES_KEY) {
+      try { const g = await google(lat, lon, r); if (g.length) return g; } catch (e) { console.warn("Google 附近店家失敗，改用 OpenStreetMap", e); }
+    }
     const [a, b] = await Promise.allSettled([query(lat, lon, r), photon(lat, lon, r)]);
     if (a.status === "rejected" && b.status === "rejected") throw new Error("Overpass：" + (a.reason && (a.reason.message || a.reason.name)) + "；Photon：" + (b.reason && (b.reason.message || b.reason.name)));
     return [...(a.value || []), ...(b.value || [])];
@@ -2079,7 +2111,7 @@ start();
         const d = dist(c.latitude, c.longitude, la, lo);
         const key = n + "|" + Math.round(d / 30);
         if (seen.has(key)) continue; seen.add(key);
-        list.push({ name: n + (t["branch"] ? " " + t["branch"] : ""), d, cat: TAG_CAT(t) });
+        list.push({ name: n + (t["branch"] ? " " + t["branch"] : ""), d, cat: e.cat || TAG_CAT(t) });
       }
       list.sort((a, b) => a.d - b.d);
       if (!list.length) { msg("附近 " + r + " 公尺內沒找到有登記的店家（定位誤差約 " + Math.round(acc) + " 公尺），請直接輸入。"); return; }
