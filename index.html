@@ -1127,7 +1127,7 @@ function renderStats() {
     el("p", { class: "cap" }, "實際花費＝照分帳方式算出自己負擔的部分（平分的各算一半）。"),
     grid, bar));
 
-  // Categories as a donut, largest first; past six slices the smallest fold into one 「其餘」 slice.
+  // Categories as a donut, largest first; every category gets its own slice and legend row (user asked, no 「其餘」 fold).
   // A toggle (雙人／我／對方) switches between the couple's total and one person's own share.
   const others = ppl.filter(id => id !== state.me);
   const whoOpts = [{ id: "both", label: "雙人" }, { id: state.me, label: "我" }, ...others.map(id => ({ id, label: nameOf(id) }))];
@@ -1142,7 +1142,6 @@ function renderStats() {
   const byCat = new Map();
   for (const e of items) { const v = catVal(e); if (v > 0) byCat.set(e.category, (byCat.get(e.category) || 0) + v); }
   let cats = [...byCat.entries()].sort((p, q) => q[1] - p[1]).map(([id, v]) => ({ id, name: catOf(id).name, v }));
-  if (cats.length > 6) { const rest = cats.slice(5); cats = cats.slice(0, 5); cats.push({ id: "rest", name: "其餘 " + rest.length + " 類", v: rest.reduce((t, c) => t + c.v, 0), parts: rest }); }
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 150 150"); svg.setAttribute("role", "img");
