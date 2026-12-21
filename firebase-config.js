@@ -11,3 +11,6 @@ window.FIREBASE_CONFIG = {
 
 // Google Places API (New) 金鑰：只限 https://box159.github.io/* 使用、只開 Places API (New)，每日上限 100 次。
 window.PLACES_KEY = "AIzaSyBhCBO-9-FAPHPZZ4NVpSSEmnKub-h9msE";
+
+// Notion「待記帳」轉接（Cloudflare Worker）。只回應兩人的 Gmail 登入後的請求；Notion 金鑰存在 Worker 的祕密變數裡。
+window.NOTION_PROXY = "https://money-notion.aa94022728.workers.dev";
