@@ -365,6 +365,12 @@ h1 { font-size: 20px; white-space: nowrap; }
 .balstrip .bs-amt { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-weight: 500; font-size: 17px; white-space: nowrap; }
 .balstrip .bs-go { color: var(--accent); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .inbox { flex: none; max-height: 40vh; overflow-y: auto; }
+.inbox.slim { padding: 6px 10px 6px 14px; gap: 0; }
+.inbox .ihead { flex-wrap: nowrap; }
+.inbox .ibar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 4px 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.inbox .ititle { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex: none; }
+.inbox .isum { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inbox .chev { color: var(--muted); font-size: 12px; flex: none; }
 .notice { flex: none; padding: 6px 10px; }
 .month { flex: none; padding: 2px 4px; grid-template-columns: 40px 1fr 40px; }
 .month .mid { display: flex; align-items: baseline; justify-content: center; gap: 4px 10px; flex-wrap: wrap; }
@@ -2051,10 +2057,23 @@ function renderInbox() {
     return;
   }
   const rows = pendingRows();
+  // 平常收起來（user asked 2026-12-21：太占版面）：沒有待確認、也沒出錯時整個藏起來（付款照樣自動記進帳本，明細標「自動」）；
+  // 有待確認或出錯時只顯示一條細列，點一下才展開。
+  const quiet = inbox.status === "ok" || inbox.status === "loading" || (inbox.status === "idle" && inbox.perm === "granted");
+  if (quiet && !rows.length && !inbox.showGuide) { box.hidden = true; inbox.open = false; return; }
+  const open = !!inbox.open || inbox.status === "idle";
+  box.classList.toggle("slim", !open);
   const refresh = el("button", { type: "button", class: "ghost" }, inbox.status === "loading" ? "讀取中…" : (inbox.status === "idle" ? "讀取付款紀錄" : "重新整理"));
   refresh.disabled = inbox.status === "loading";
-  refresh.onclick = loadInbox;
-  box.append(el("div", { class: "ihead" }, el("h2", null, "自動記帳", rows.length ? el("span", { class: "count" }, String(rows.length)) : null), refresh));
+  refresh.onclick = (e) => { e.stopPropagation(); loadInbox(); };
+  const summary = inbox.status === "error" ? "連不上 Notion，點開看看" : "待確認，點開處理";
+  const bar = el("button", { type: "button", class: "ibar", "aria-expanded": String(open) },
+    el("span", { class: "ititle" }, "自動記帳", rows.length ? el("span", { class: "count" }, String(rows.length)) : null),
+    el("span", { class: "isum" }, open ? "" : summary),
+    el("span", { class: "chev", "aria-hidden": "true" }, open ? "▴" : "▾"));
+  bar.onclick = () => { inbox.open = !open; renderInbox(); };
+  box.append(el("div", { class: "ihead" }, bar, open ? refresh : null));
+  if (!open) return;
   if (inbox.status === "idle") box.append(el("p", { class: "muted" }, "捷徑送到 Notion「待記帳」的付款會自動記進帳本，明細上標「自動」。缺金額或可能重複的會留在這裡讓你確認。"));
   else if (inbox.status === "error") box.append(el("p", { class: "muted" }, inbox.error));
   else if (inbox.status === "ok" && !rows.length) box.append(el("p", { class: "muted" }, "目前沒有待確認的付款。新的付款會自動記進帳本，明細上標「自動」。"));
