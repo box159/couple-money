@@ -321,6 +321,16 @@ input[type="date"].txt::-webkit-date-and-time-value { text-align: left; margin: 
 .legend .li > .ico { width: 16px; height: 16px; color: var(--muted); }
 .legend .v { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
 .legend .v small { color: var(--muted); margin-left: 6px; }
+.legend button.li { font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 8px; padding: 3px 4px; margin: 0 -4px; cursor: pointer; width: calc(100% + 8px); }
+.legend button.li[aria-expanded="true"] { background: var(--bg); }
+.catdet { max-height: min(240px, 34dvh); overflow-y: auto; overscroll-behavior: contain; border-left: 2px solid var(--line); margin: 0 0 4px 4px; padding: 0 0 0 8px; display: flex; flex-direction: column; }
+.catdet .cd { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.catdet .cd:last-child { border-bottom: 0; }
+.catdet .d { color: var(--muted); font-family: var(--f-num); font-variant-numeric: tabular-nums; font-size: 12px; min-width: 2.6em; }
+.catdet .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catdet .nm small { color: var(--muted); margin-left: 6px; font-size: 11px; }
+.catdet .v { font-family: var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.catdet .v small { display: block; color: var(--muted); font-size: 10px; margin: 0; }
 /* 收入：綠色，金額前加「+」；表單最上面切換支出／收入 */
 .field[hidden], .seg.kind[hidden] { display: none; }
 .seg.kind { display: grid; grid-template-columns: 1fr 1fr; width: 100%; border-radius: 12px; padding: 3px; }
@@ -1159,13 +1169,43 @@ function renderStats() {
   const mid = (y, txt, cls, size) => { const t = document.createElementNS(NS, "text"); t.setAttribute("x", "75"); t.setAttribute("y", y); t.setAttribute("text-anchor", "middle"); if (cls) t.setAttribute("class", cls); if (size) t.setAttribute("font-size", size); t.textContent = txt; svg.append(t); };
   mid("70", who === "both" ? "兩人合計" : (who === state.me ? "我的花費" : nameOf(who) + " 的花費"), "cap");
   mid("88", Math.round(catTotal).toLocaleString("zh-TW"), null, catTotal >= 100000 ? "13" : "16");
+  // Tap a category to list its entries (largest first) right under it; tap again to fold it.
   const legend = el("div", { class: "legend" });
+  const catDetail = (c) => {
+    const ids = new Set(c.parts ? c.parts.map(x => x.id) : [c.id]);
+    const list = items.filter(e => ids.has(e.category)).map(e => ({ e, v: catVal(e) })).filter(x => x.v > 0)
+      .sort((p, q) => q.v - p.v || String(q.e.date).localeCompare(String(p.e.date)));
+    const box = el("div", { class: "catdet" });
+    for (const { e, v } of list) {
+      const all = Number(e.amount) || 0;
+      box.append(el("div", { class: "cd" },
+        el("span", { class: "d" }, shortDate(e.date)),
+        el("span", { class: "nm" }, e.note || catOf(e.category).name,
+          e.place || c.parts ? el("small", null, [c.parts ? catOf(e.category).name : "", e.place || ""].filter(Boolean).join(" · ")) : null),
+        el("span", { class: "v" }, money(v), Math.round(v) !== Math.round(all) ? el("small", null, "共 " + Math.round(all).toLocaleString("zh-TW")) : null)));
+    }
+    return box;
+  };
   for (const c of cats) {
-    legend.append(el("div", { class: "li", title: c.parts ? "含 " + c.parts.map(x => x.name).join("、") : "" },
+    const open = state.catOpen === c.id;
+    const row = el("button", { type: "button", class: "li", "aria-expanded": String(open), title: c.parts ? "含 " + c.parts.map(x => x.name).join("、") : "" },
       el("span", { class: "sw", style: "background:" + catColor(c.id) }),
       icon(c.id === "rest" ? "other" : c.id),
       el("span", null, c.name),
-      el("span", { class: "v" }, money(c.v), el("small", null, Math.round(c.v / catTotal * 100) + "%"))));
+      el("span", { class: "v" }, money(c.v), el("small", null, Math.round(c.v / catTotal * 100) + "%")));
+    row.addEventListener("click", () => {
+      const was = state.catOpen === c.id;
+      legend.querySelectorAll(".catdet").forEach(n => n.remove());
+      legend.querySelectorAll(".li").forEach(n => n.setAttribute("aria-expanded", "false"));
+      state.catOpen = was ? null : c.id;
+      if (!was) { row.setAttribute("aria-expanded", "true"); const d = catDetail(c); row.after(d);
+        // Bring the list into view inside the stats page, but never push the tapped row off the top.
+        const pg = legend.closest(".spage");
+        if (pg) { const pr = pg.getBoundingClientRect(), rr = row.getBoundingClientRect(), dr = d.getBoundingClientRect();
+          const need = dr.bottom - pr.bottom; if (need > 0) pg.scrollTop += Math.min(need + 4, rr.top - pr.top); } }
+    });
+    legend.append(row);
+    if (open) legend.append(catDetail(c));
   }
   // Tapping the donut cycles to the next person.
   svg.addEventListener("click", () => { const i = whoOpts.findIndex(o => o.id === who); setWho(whoOpts[(i + 1) % whoOpts.length].id); });
