@@ -326,6 +326,9 @@ input[type="date"].txt::-webkit-date-and-time-value { text-align: left; margin: 
 .catdet { max-height: min(240px, 34dvh); overflow-y: auto; overscroll-behavior: contain; border-left: 2px solid var(--line); margin: 0 0 4px 4px; padding: 0 0 0 8px; display: flex; flex-direction: column; }
 .catdet .cd { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .catdet .cd:last-child { border-bottom: 0; }
+.catdet button.cd { font: inherit; font-size: 13px; color: inherit; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; width: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.catdet button.cd:last-child { border-bottom: 0; }
+.catdet button.cd:active { background: var(--bg); }
 .catdet .d { color: var(--muted); font-family: var(--f-num); font-variant-numeric: tabular-nums; font-size: 12px; min-width: 2.6em; }
 .catdet .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .catdet .nm small { color: var(--muted); margin-left: 6px; font-size: 11px; }
@@ -1183,7 +1186,7 @@ function renderStats() {
     const box = el("div", { class: "catdet" });
     for (const { e, v } of list) {
       const all = Number(e.amount) || 0;
-      box.append(el("div", { class: "cd" },
+      box.append(el("button", { type: "button", class: "cd", title: "點一下修改這筆", onclick: () => openSheet(e) },
         el("span", { class: "d" }, shortDate(e.date)),
         el("span", { class: "nm" }, e.note || catOf(e.category).name,
           e.place || c.parts ? el("small", null, [c.parts ? catOf(e.category).name : "", e.place || ""].filter(Boolean).join(" · ")) : null),
