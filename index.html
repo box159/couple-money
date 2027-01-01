@@ -1893,7 +1893,14 @@ function parsedMerchant(row) {
     || raw.match(/\d{1,2}:\d{2}\s*在\s*(.+?)\s*(?:刷卡|消費|交易)/);
   return m ? m[1].trim() : "";
 }
-function rowMerchant(row) { return parsedMerchant(row) || row["商家"] || row["來源"] || ""; }
+// 捷徑範本裡的「【來源】」「【商家】」如果沒換掉，會原封不動送進來：當成空白。
+function cleanField(v) { const t = String(v || "").trim(); return /^【[^】]*】$/.test(t) ? "" : t; }
+function rowSource(row) { return cleanField(row["來源"]); }
+function rowMerchant(row) { return parsedMerchant(row) || cleanField(row["商家"]) || rowSource(row) || ""; }
+// 不是消費的通知：銀行帳戶轉帳／入帳／繳卡費／提款、取消或失敗的付款、集點卡、廣告公告等。
+// 這些不自動記帳，也不放進待確認。
+const NOT_SPENDING = /帳戶(?:出|入)帳通知|跨行轉入|取消付款|退款|無法完成|扣款失敗|失敗|集點卡|未接來電|密碼|加入「|更新公告|強制更新/;
+function isNotSpending(row) { return NOT_SPENDING.test(String(row["通知內容"] || "").normalize("NFKC")); }
 // 猜類別用的文字：抓得到商家就只看商家，免得卡片上的「悠遊卡」、優惠文字之類誤判
 function catText(row) {
   return parsedMerchant(row) || [row["商家"], row["通知內容"]].filter(Boolean).join(" ");
@@ -1952,7 +1959,8 @@ async function loadInbox() {
 // 只處理這個功能上線後的付款，之前留著沒確認的照舊手動處理。
 const AUTO_SINCE = "2026-10-21";
 function canAutoImport(row, rows) {
-  return parseAmount(row) > 0 && !!rowPayer(row) && rowDate(row) >= AUTO_SINCE && !maybeDup(row, rows);
+  return parseAmount(row) > 0 && !!rowPayer(row) && rowDate(row) >= AUTO_SINCE && !maybeDup(row, rows)
+    && !isNotSpending(row) && !!(parsedMerchant(row) || cleanField(row["商家"]));
 }
 async function autoImport() {
   if (inbox.importing || !state.canWrite) return;
@@ -1969,7 +1977,7 @@ async function autoImport() {
         if (!snap.exists) {
           const sp = rowSplit(r);
           const body = { amount: Math.round(parseAmount(r) * 100) / 100, note: rowMerchant(r), place: String(r["地點"] || "").trim(), category: guessCat(catText(r)),
-            date: rowDate(r), paidBy: rowPayer(r), split: sp.split || "equal", auto: true, source: r["來源"] || "", importId: id, createdBy: state.me, createdAt: Date.now() };
+            date: rowDate(r), paidBy: rowPayer(r), split: sp.split || "equal", auto: true, source: rowSource(r), importId: id, createdBy: state.me, createdAt: Date.now() };
           if (body.split === "custom") body.payerShare = Math.min(body.amount, sp.payerShare || 0);
           Object.assign(body, cardFieldsFor(body.paidBy, rowCardText(r)));
           await ref.set(body);
@@ -1998,7 +2006,7 @@ function autoTakeNearby() {
   return true;
 }
 
-function pendingRows() { return inbox.rows.filter(r => { const id = notionId(r); return id && !inbox.imports[id]; }); }
+function pendingRows() { return inbox.rows.filter(r => { const id = notionId(r); return id && !inbox.imports[id] && !isNotSpending(r); }); }
 
 async function skipRow(row) {
   try { await state.db.doc("imports/" + notionId(row)).set({ status: "skipped", at: Date.now(), by: state.me }); toast("已略過"); }
@@ -2092,7 +2100,7 @@ function renderInbox() {
         el("div", { class: "meta" },
           payer ? el("span", { class: "dot", style: "background:" + colorOf(payer) }) : null,
           (payer ? nameOf(payer) : "不確定是誰") + " 付",
-          r["來源"] ? el("span", { class: "tag" }, r["來源"]) : null,
+          rowSource(r) ? el("span", { class: "tag" }, rowSource(r)) : null,
           maybeDup(r, rows) ? el("span", { class: "tag dup" }, "可能重複") : null,
           r["地點"] ? placeTag(r["地點"]) : null,
           isNaN(d) ? null : el("span", null, (d.getMonth() + 1) + "/" + d.getDate() + (r["date:時間:is_datetime"] ? " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) : "")))),
@@ -2116,7 +2124,7 @@ function ruleIndexByName(card, name) { return card && name ? (card.rules || []).
 function matchRule(card, text) { return card ? (card.rules || []).findIndex(r => hasWord(text, r.words || r.name)) : -1; }
 function ruleRate(card, i) { return i >= 0 && card.rules[i] ? Number(card.rules[i].rate) || 0 : Number(card.base) || 0; }
 function cardForText(payer, text) { return cardsOf(payer).find(c => c.autoWords && hasWord(text, c.autoWords)) || null; }
-function rowCardText(row) { return [row["來源"], row["商家"], row["通知內容"]].filter(Boolean).join(" "); }
+function rowCardText(row) { return [rowSource(row), cleanField(row["商家"]), row["通知內容"]].filter(Boolean).join(" "); }
 function cardFieldsFor(payer, text) {
   const card = cardForText(payer, text); if (!card) return {};
   const i = matchRule(card, text);
