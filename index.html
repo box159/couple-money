@@ -2053,6 +2053,28 @@ function renderGuide() {
     el("p", { class: "muted" }, "設好之後，付款完打開帳本，這裡就會出現待確認的紀錄。"));
 }
 
+// 一次性清理（user 2027-01-01 選擇刪除）：之前銀行轉帳／入帳等非消費通知被自動記成「【來源】」。
+// 列出來給人看，按兩下才刪。imports/ 的紀錄保留，所以不會再被匯入。
+function badAutoExpenses() {
+  const notSpend = new Set(inbox.rows.filter(isNotSpending).map(notionId));
+  return state.expenses.filter(e => e.auto && (!cleanField(e.note) || notSpend.has(e.importId)));
+}
+function renderBadAuto(box) {
+  const bad = badAutoExpenses();
+  if (!bad.length) return;
+  const total = bad.reduce((t, e) => t + Number(e.amount || 0), 0);
+  const del = armBtn("全部刪除", "確定刪除 " + bad.length + " 筆？", async () => {
+    for (const e of bad) await state.db.doc("expenses/" + e.id).delete();
+    toast("已刪除 " + bad.length + " 筆誤記的帳");
+  });
+  box.append(el("div", { class: "ihead" }, el("h2", null, "誤記的自動帳 " + bad.length + " 筆"), del),
+    el("p", { class: "muted" }, "這些是銀行轉帳、入帳、繳卡費或取消付款的通知，不是消費，共 " + money(total) + "。確認後刪除，之後也不會再記進來。"));
+  for (const e of bad) box.append(el("div", { class: "pend" },
+    el("span", { class: "main" },
+      el("div", { class: "title" }, e.note || "（沒有品項）"),
+      el("div", { class: "meta" }, el("span", { class: "dot", style: "background:" + colorOf(e.paidBy) }), nameOf(e.paidBy) + " 付", el("span", null, String(e.date || "").slice(5).replace("-", "/")))),
+    el("span", { class: "amt" }, money(Number(e.amount || 0)))));
+}
 function renderInbox() {
   const box = $("inbox");
   if (!state.canWrite || (!inbox.mcp && !inbox.noNotion)) { box.hidden = true; return; }
@@ -2067,11 +2089,12 @@ function renderInbox() {
     if (inbox.showGuide) box.append(renderGuide());
     return;
   }
+  renderBadAuto(box);
   const rows = pendingRows();
   // 平常收起來（user asked 2026-12-21：太占版面）：沒有待確認、也沒出錯時整個藏起來（付款照樣自動記進帳本，明細標「自動」）；
   // 有待確認或出錯時只顯示一條細列，點一下才展開。
   const quiet = inbox.status === "ok" || inbox.status === "loading" || (inbox.status === "idle" && inbox.perm === "granted");
-  if (quiet && !rows.length && !inbox.showGuide) { box.hidden = true; inbox.open = false; return; }
+  if (quiet && !rows.length && !inbox.showGuide) { if (!box.childElementCount) box.hidden = true; inbox.open = false; return; }
   const open = !!inbox.open || inbox.status === "idle";
   box.classList.toggle("slim", !open);
   const refresh = el("button", { type: "button", class: "ghost" }, inbox.status === "loading" ? "讀取中…" : (inbox.status === "idle" ? "讀取付款紀錄" : "重新整理"));
@@ -2363,7 +2386,7 @@ async function start() {
   });
   db.collection("expenses").orderBy("date", "desc").limit(1000).onSnapshot((snap) => {
     state.expenses = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    render();
+    render(); if (inbox.status === "ok") renderInbox();
   }, () => notice("帳本暫時連不上，請重新整理頁面。"));
   db.collection("incomes").orderBy("date", "desc").limit(1000).onSnapshot((snap) => {
     state.incomes = snap.docs.map(d => ({ id: d.id, ...d.data(), kind: "income" }));
